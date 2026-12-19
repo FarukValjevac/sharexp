@@ -15,8 +15,8 @@ import { listGroupShares } from "./queries";
  * Everyone's balance in the group, computed from the stored shares and payments (balances are
  * never stored). A payment raises the sender's balance and lowers the receiver's by its amount.
  */
-async function groupBalanceMap(
-  access: GroupAccess,
+export async function groupBalanceMap(
+  access: { group: { id: string } },
   executor: DbExecutor = db,
 ): Promise<Map<string, number>> {
   const [expenses, payments] = await Promise.all([

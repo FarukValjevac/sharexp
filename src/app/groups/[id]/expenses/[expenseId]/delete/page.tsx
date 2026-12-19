@@ -8,6 +8,7 @@ import { getExpense } from "@/lib/expenses/queries";
 import { requireMembership } from "@/lib/groups/membership";
 import { formatMoney } from "@/lib/money";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 
 type Props = { params: Promise<{ id: string; expenseId: string }> };
 
@@ -30,7 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DeleteExpensePage({ params }: Props) {
   const { access, expense } = await load(params);
   const { group } = access;
-  const [t, locale] = await Promise.all([getTranslations("DeleteExpense"), getLocale()]);
+  const [t, locale, user] = await Promise.all([
+    getTranslations("DeleteExpense"),
+    getLocale(),
+    getUserLabel(),
+  ]);
 
   return (
     <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
@@ -40,7 +45,7 @@ export default async function DeleteExpensePage({ params }: Props) {
       <p>
         {t("body", {
           amount: formatMoney(expense.amountMinor, expense.currency, locale),
-          email: expense.payerEmail,
+          email: user(expense.payerEmail),
         })}
       </p>
       <div className="flex flex-wrap gap-2">

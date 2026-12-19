@@ -8,6 +8,7 @@ import { FIRST_DATE, LAST_DATE } from "@/lib/expenses/expense-form";
 import type { PaymentFormState } from "@/lib/payments/actions";
 import type { PaymentFormValues } from "@/lib/payments/payment-form";
 import type { PaymentParty } from "@/lib/payments/records";
+import { displayUser } from "@/lib/users/display";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
@@ -40,6 +41,7 @@ export function PaymentForm({
   submitLabel,
 }: Props) {
   const t = useTranslations("PaymentForm");
+  const users = useTranslations("Users");
   const [state, formAction, pending] = useActionState(action, null);
   const values = state?.values ?? initial;
   const errors = state?.errors ?? {};
@@ -63,7 +65,9 @@ export function PaymentForm({
       >
         {parties.map((party) => (
           <option key={party.userId} value={party.userId}>
-            {party.isMember ? party.email : t("former", { email: party.email })}
+            {party.isMember || party.email === null
+              ? displayUser(party.email, users("deletedMember"))
+              : t("former", { email: party.email })}
           </option>
         ))}
       </select>

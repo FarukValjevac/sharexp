@@ -144,11 +144,13 @@ test("signs in and out by keyboard", async ({ page }) => {
   await expect(page.getByText(email)).toBeVisible();
 
   // After the client-side redirect the Tab start point is not the top of the page, so tab until the
-  // button has focus.
-  await expect(async () => {
+  // button has focus (at most once round the page's controls).
+  const signOut = signOutButton(page);
+  for (let i = 0; i < 30; i++) {
     await page.keyboard.press("Tab");
-    await expect(signOutButton(page)).toBeFocused({ timeout: 200 });
-  }).toPass({ timeout: 5_000 });
+    if (await signOut.evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(signOut).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });

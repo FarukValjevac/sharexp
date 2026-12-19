@@ -164,9 +164,11 @@ test("a member edits and deletes an expense and the activity shows each change",
   page,
 }) => {
   const { id, email } = await newGroup(page);
-  await expect(page.getByText("Nothing has happened yet.")).toBeVisible();
-  await addExpense(page, { description: "Groceries", amount: "30" });
+  // A new group's activity holds only the creator joining.
   await expect(activityItems(page)).toHaveCount(1);
+  await expect(activityItems(page).first()).toContainText(`${email} joined the group`);
+  await addExpense(page, { description: "Groceries", amount: "30" });
+  await expect(activityItems(page)).toHaveCount(2);
   await expect(activityItems(page).first()).toContainText(`${email} added Groceries (€30.00)`);
   const time = activityItems(page).first().locator("time");
   const dateTime = await time.getAttribute("datetime");
@@ -204,7 +206,7 @@ test("a member edits and deletes an expense and the activity shows each change",
   await expect(expenseItems(page)).toHaveCount(1);
   await expect(expenseItems(page).first()).toContainText("Weekly groceries");
   await expect(expenseItems(page).first()).toContainText("€45.20");
-  await expect(activityItems(page)).toHaveCount(2);
+  await expect(activityItems(page)).toHaveCount(3);
   await expect(activityItems(page).first()).toContainText(
     `${email} edited Weekly groceries (€45.20)`,
   );
@@ -227,11 +229,12 @@ test("a member edits and deletes an expense and the activity shows each change",
   await page.getByRole("button", { name: "Delete expense" }).click();
   await expect(page).toHaveURL(`/groups/${id}`);
   await expect(page.getByText("No expenses yet.")).toBeVisible();
-  await expect(activityItems(page)).toHaveCount(3);
+  await expect(activityItems(page)).toHaveCount(4);
   await expect(activityItems(page).first()).toContainText(
     `${email} deleted Weekly groceries (€45.20)`,
   );
   await expect(activityItems(page).nth(2)).toContainText(`${email} added Groceries (€30.00)`);
+  await expect(activityItems(page).nth(3)).toContainText(`${email} joined the group`);
 });
 
 test("people on an expense who left the group stay on it when it is edited; no one else may be added", async ({

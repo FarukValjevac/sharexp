@@ -10,6 +10,7 @@ import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 import { ExpenseForm } from "../../expense-form";
 
 type Props = { params: Promise<{ id: string; expenseId: string }> };
@@ -32,10 +33,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditExpensePage({ params }: Props) {
   const { access, expense } = await load(params);
   const { group } = access;
-  const [t, locale, members] = await Promise.all([
+  const [t, locale, members, user] = await Promise.all([
     getTranslations("EditExpense"),
     getLocale(),
     listMembers(access),
+    getUserLabel(),
   ]);
   // People already on the expense stay selectable after they left the group.
   const people = editFormPeople(members, expense);
@@ -55,7 +57,7 @@ export default async function EditExpensePage({ params }: Props) {
           code,
           label: currencyLabel(code, locale),
         }))}
-        members={people}
+        members={people.map(({ userId, email }) => ({ userId, label: user(email) }))}
         // The amount and exact parts as entered, in the currency they were entered in.
         initial={storedFormValues(
           { ...expense, amountMinor: expense.original.amountMinor },

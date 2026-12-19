@@ -12,9 +12,11 @@ import {
   findSuggestion,
   parseTransferChoice,
   STALE_NOTICE,
+  type SuggestionPerson,
   TOO_LARGE_NOTICE,
 } from "@/lib/settle/suggestions";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 import { ConfirmButton } from "./confirm-button";
 
 type Props = {
@@ -35,8 +37,9 @@ export default async function SettleUpPage({ params, searchParams }: Props) {
   const access = await requireMembership((await params).id);
   const { group } = access;
   const query = await searchParams;
-  const [t, locale, suggestions] = await Promise.all([
+  const [t, user, locale, suggestions] = await Promise.all([
     getTranslations("SettleUp"),
+    getUserLabel(),
     getLocale(),
     groupSuggestions(access),
   ]);
@@ -47,8 +50,8 @@ export default async function SettleUpPage({ params, searchParams }: Props) {
   if (!suggestion) redirect(`/groups/${group.id}?notice=${STALE_NOTICE}`);
   if (!canMarkPaid(suggestion)) redirect(`/groups/${group.id}?notice=${TOO_LARGE_NOTICE}`);
   const { from, to, amountMinor } = suggestion;
-  const person = ({ email, isMember }: { email: string; isMember: boolean }) =>
-    isMember ? email : t("former", { email });
+  const person = ({ email, isMember }: SuggestionPerson) =>
+    isMember || email === null ? user(email) : t("former", { email });
 
   return (
     <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">

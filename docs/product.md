@@ -91,3 +91,10 @@ Decided by the owner (2026-12-19):
 - **Invite links:** any member sees the group's invite link and can copy and share it. Only the creator
   can revoke it; revoking makes a new link and the old one stops working. A removed member can rejoin
   with the current link (the creator revokes the link to prevent that).
+- **Deleting an account with a balance:** refused, as for leaving. While the balance in any group, current or
+  former, is not zero, the delete page lists those groups and amounts; settle up first.
+- **The group creator deletes their account:** allowed. For each group they created, the creator role passes
+  to the remaining member who joined earliest (ties by user id). A group with no other member stays, with no
+  members. A deleted account is shown as "Deleted member" ("Gelöschtes Mitglied") everywhere; its expenses,
+  payments and activity stay, so no one's balance changes. Signing in again with the same address creates a
+  new, empty account.

@@ -21,6 +21,8 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 - `src/lib/money.ts`: parsing and formatting amounts and percentages; `src/lib/expenses/`: splits, balances,
   expense queries, actions and the form check (see Money and Expenses and splitting).
 - `src/lib/rates/`: ECB exchange rates, exact conversion and the rate cache (see Currencies and rates).
+- `src/lib/export/`: CSV writing (quoting, formula guard) and the group CSV rows (see CSV export).
+- `src/lib/account/`: the user's data export (see Account and data export).
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher. Unit tests sit next to the code as `*.test.ts`. Import from `src/` with `@/`.
 
 ## Commands
@@ -60,7 +62,7 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 
 - Tables live in `src/db/schema.ts`: `users`, `login_tokens`, `sessions`, `login_requests`, `groups`,
   `group_members`, `group_invites`, `expenses`, `expense_shares`, `expense_activity`, `payments`,
-  `payment_activity`, `exchange_rates` so far. Ids are
+  `payment_activity`, `exchange_rates`, `membership_activity` so far. Ids are
   `uuid` with `defaultRandom()`, times are `timestamp with time zone`. Change the schema, run
   `npm run db:generate` and commit the SQL in `drizzle/` with the schema change.
   Never edit or delete an applied migration; add a new one.
@@ -172,6 +174,12 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   creator's row and reports whether a row was deleted; `removeMember` answers 404 when the id is not a member.
 - Removal ends access at once, because every page and action goes through `requireMembership`, which reads the
   membership row. A removed member can rejoin only through the current invite link.
+- Membership history: `membership_activity` (`kind` `joined` | `left` | `removed` | `invite_revoked`,
+  `actor_id`, `subject_id` set only for `removed`). Every membership change writes its row in the same
+  transaction: `insertGroup` and `joinByInvite` (only when a row was inserted) write `joined`,
+  `deleteMembership` writes `left` (actor is the member) or `removed` (actor is the creator, subject the
+  removed member), `replaceInvite` writes `invite_revoked`. The rows are built by the pure helpers in
+  `membership-activity.ts`. Rows before the table existed are one backfilled `joined` per member.
 - Both need a confirm step: a plain page with one destructive button (POST) and a "Back to the group" link
   (`/groups/[id]/leave`, `/groups/[id]/members/[userId]/remove`). No dialog, no JavaScript needed.
 - E2E: a hand-made action request takes the fields of a rendered form (`new FormData(form)`) and posts them
@@ -246,8 +254,8 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   `deleteExpense`) with one POST button and a back link. Both pages and actions load the expense with
   `getExpense(access, id)` after `requireMembership` and answer 404 when it is null (malformed id, unknown, or
   of another group). Any member may edit or delete any expense of the group.
-- The group page lists the latest 20 `expense_activity` entries (`listActivity`): who, added/edited/deleted
-  (an ICU `select`), the description and amount snapshot and a `<time>` in the active locale.
+- Activity entries show who, added/edited/deleted (an ICU `select`), the description and amount snapshot and a
+  `<time>` in the active locale; see Activity feed.
 - Balances (`src/lib/expenses/balance-queries.ts`, server only): `groupBalances(access, members?)` reads
   `listGroupShares`, runs `computeBalances` and returns `balanceLines` (`balance-lines.ts`, pure): every
   current member in join order, then former members whose balance is not zero, by user id, marked
@@ -268,6 +276,26 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   `"converted_too_large"`; nothing is saved. The edit page shows the original amount and currency.
 - The expense list shows the home amount, the original for a foreign expense ("€93.42 (USD 100.00)") and
   "rate of <date>" when `rate_date` is not `spent_on`. The activity feed keeps the home-currency snapshot.
+  The group page and the search page render it with `ExpenseList` (`src/app/groups/[id]/expenses/expense-list.tsx`).
+
+## Searching expenses
+
+- `/groups/[id]/expenses` (linked "Search expenses" from the group page) is a GET form: the filters are in the
+  URL (`q`, `payer`, `participant`, `from`, `to`, `currency`), so a reload or a shared link shows the same
+  result. The form is keyed by the filters so a client-side navigation ("Clear filters") resets its fields.
+- `parseExpenseFilters(searchParams, { people })` (`src/lib/expenses/filters.ts`, pure, unit-tested): empty
+  parameters are no filter; a repeated one counts by its first value; invalid values are ignored and reported
+  per field (`errors`), never a 500. Text: trimmed, at most `DESCRIPTION_MAX`, no control characters,
+  matched case-insensitively anywhere in the description (`ilike` with `containsPattern`, which escapes `%`,
+  `_` and `\`). Payer and participant: a user id among the current members and people on the group's
+  expenses (`filterPeople`, from `listMembers` and `listExpensePeople`). Dates: `YYYY-MM-DD` between
+  `FIRST_DATE` and `LAST_DATE`, inclusive on `spent_on`; an end before the start drops both. Currency: an ISO
+  4217 code, compared with `original_currency` (the currency as entered); the select offers
+  `currencyChoices` (home currency plus those used, `listExpenseCurrencies`).
+- `listExpenses(access, filters)` (`queries.ts`) applies them; participant is an `exists` over
+  `expense_shares`. Errors show as text under the field (`aria-describedby`, `aria-invalid`).
+- E2E: `e2e/search.spec.ts` combines filters, reloads, opens a shared link as another member, checks invalid
+  values and 404 for non-members (signed-out visitors go to sign-in like on every page).
 
 ## Currencies and rates
 
@@ -335,6 +363,85 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   confirmations sent at once (one payment), a transfer too large to mark, a removed member with a balance
   (former in suggestions and payment form until settled) and non-members (404).
 
+## Activity feed
+
+- One feed of `expense_activity`, `payment_activity` and `membership_activity`, newest first, ties at the
+  same time by id descending (`compareFeed`). `/groups/[id]/activity` shows 20 entries a page; the group page
+  shows the latest 10 (`ActivityList`, `src/app/groups/[id]/activity/activity-list.tsx`) and links "All
+  activity".
+- Paging is a keyset cursor in the URL, `?before=<microseconds>_<id>` (`formatCursor`, `parseCursor` in
+  `src/lib/activity/feed.ts`, pure). Times are carried in microseconds as decimal strings and compared with
+  `BigInt`, because Postgres keeps microseconds and a `Date` only milliseconds. A malformed cursor shows the
+  newest page. "Older" appears only when more entries exist; "Newest" returns to the first page.
+- `activityPage(access, { before, limit })` (`src/lib/activity/queries.ts`, server only) reads `limit + 1`
+  rows from each table after the cursor (`(created_at, id) < (cursor)`), and `feedPage` merges them and
+  takes the page; the extra row tells whether an older page exists. Never page with an offset.
+- E2E: `e2e/activity.spec.ts` sees every entry kind (joined, left, removed, invite revoked, expense, payment),
+  pages through 25 entries and checks 404 for non-members.
+
+## CSV export
+
+- `GET /groups/[id]/export.csv` (`src/app/groups/[id]/export.csv/route.ts`): answers 404 for signed-out
+  visitors (a download has no page to return to after sign-in) and, through `requireMembership`, for
+  non-members. `text/csv; charset=utf-8`, a UTF-8 byte order mark (spreadsheets then read accents right),
+  `Content-Disposition` from `csvAttachment(group.name)` (ASCII `filename` plus UTF-8 `filename*`),
+  `cache-control: no-store`. The group page links it with a plain `<a download>`, not `Link`.
+- Rows: `groupCsvRows(expenses, payments)` (`src/lib/export/group-rows.ts`, pure): a fixed English header
+  (`type, date, description, paid by, paid to, participants, original amount, original currency, amount,
+home currency, rate date`), then one row per expense and payment, oldest date first, then by when recorded.
+  Amounts are `minorToDecimal` with the currency's minor digits (`1234.50`, JPY `1500`); participants are
+  emails joined with `; ` in share order (`listParticipantEmails` in `src/lib/expenses/queries.ts`); a
+  payment's note is its description. People are shown by email; deleted accounts as "Deleted member".
+- Every CSV cell goes through `csvCell` (`src/lib/export/csv.ts`): a value starting with `=`, `+`, `-`, `@`,
+  tab or CR gets a leading `'` (formula injection), then a field with `,` `"` CR or LF is quoted with quotes
+  doubled; `toCsv` ends every line with CRLF (RFC 4180). Never write CSV by hand elsewhere.
+- E2E: `e2e/csv-export.spec.ts` downloads the file and checks 404 for outsiders and signed-out visitors.
+
+## Privacy page
+
+- `/privacy` (`src/app/privacy/page.tsx`, texts in the `Privacy` messages) is open to everyone. It lists what
+  is stored, why, for how long (the real cleanup rules in `src/lib/auth/`), export and deletion at `/account`,
+  the local mail catcher and the ECB rates. A change to what is stored or how long it is kept updates it too.
+- `SiteFooter` (`src/components/site-footer.tsx`, in the root layout) links it on every page; the sign-in page
+  links it under the form. `e2e/privacy.spec.ts` covers both, signed out, signed in, on the 404 page and in German.
+
+## Account and data export
+
+- `/account` (`src/app/account/page.tsx`, `requireUser("/account")`) is linked from the header ("Account") and
+  offers "Export my data": a plain `<a download>` to `GET /account/export` (`route.ts`), which answers 404
+  signed out and otherwise a JSON attachment (`sharexp-data-<date>.json`, `cache-control: no-store`).
+- `buildDataExport` (`src/lib/account/export.ts`, pure, unit-tested) shapes the file: `formatVersion: 1`,
+  `exportedAt`, `account`, `groups` (current and former, membership status `member` / `left` / `removed` /
+  `former` from `group_members` and `membership_activity`), `expenses` (paid by me or with my share, with
+  `myShareMinor` and the conversion fields), `payments` (sent or received) and `activity` (expense, payment and
+  membership entries whose actor is me). Other people appear only as `{ userId, deletedMember }`, never by
+  email; the only email in the file is the account's. `exportUserData` (`export-queries.ts`, server only)
+  reads all rows in one read-only repeatable-read transaction.
+- The format is documented in `docs/data-export.md`; a change to `export.ts` changes that file too, and a
+  field removed or changed in meaning bumps `EXPORT_FORMAT_VERSION`.
+- E2E: `e2e/account-export.spec.ts` downloads the file, checks that no other email is in it and that a group I
+  was removed from is included.
+
+## Deleting an account and showing users
+
+- `users.email` is null for a deleted account (`deleted_at` set; a check keeps the two in step). The row stays
+  because expenses, shares, payments and activity refer to it. Every query that reads `users.email` types it
+  `UserEmail` (`string | null`, `src/lib/users/display.ts`).
+- Show a user only through `displayUser(email, label)` (pure) or `getUserLabel()` (`display-server.ts`, the
+  "Deleted member" / "Gelöschtes Mitglied" label from the `Users` messages): member lists, expenses, payments,
+  balances, settle up, the feed, search filters and the expense and payment forms. A deleted account is never
+  written "(former member)". The CSV export uses the English `CSV_DELETED_MEMBER`, like its header; the JSON
+  export sets `deletedMember: true`.
+- `/account/delete` (`src/app/account/delete/page.tsx`) is the confirm page; `deleteMyAccount`
+  (`src/lib/account/actions.ts`) runs `deleteAccount` (`delete-queries.ts`): one transaction under the settle-up
+  lock of each group, refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in
+  any current or former group (`accountGroupBalances`). It passes each created group to `nextCreator` (earliest
+  joined remaining member, ties by user id; none left: the group stays without members), ends the memberships
+  (`left` entries), deletes sessions, sign-in tokens and sign-in requests of the email, and clears the email.
+  `getCurrentUser` ignores rows without an email; signing in with the old address creates a new account.
+- E2E: `e2e/account-delete.spec.ts` (refusal with a balance, creator handover, "Deleted member" on the group
+  page, search filter, CSV and in German, unchanged balances, signing in again).
+
 ## i18n (EN/DE)
 
 - Languages: `en` (default) and `de`, from `src/i18n/locales.ts`. The locale lives in the `NEXT_LOCALE` cookie,
@@ -352,6 +459,9 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
 - Icon-only buttons need a translated `aria-label`; decorative icons get `aria-hidden`. Toggles use `aria-pressed`.
 - Text contrast at least 4.5:1 (3:1 for large text and UI parts), in light and dark mode.
 - Errors are shown as text next to the field and announced, not signalled by colour alone.
+- `e2e/a11y.spec.ts` runs axe (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) on
+  every page in EN and DE, light and dark, and expects zero violations. A new page goes into its path list.
+  Fix contrast through the tokens in `src/app/globals.css`, never in `src/components/ui/`; do not disable rules.
 
 ## Playwright
 

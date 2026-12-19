@@ -2,9 +2,10 @@ import "server-only";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { groupInvites, groupMembers, groups } from "@/db/schema";
+import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
 import { generateInviteToken, type InviteLookup } from "./invites";
 import type { GroupAccess } from "./membership";
+import { inviteRevokedEntry, joinedEntry } from "./membership-activity";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -35,13 +36,22 @@ export async function getInviteToken({ group }: GroupAccess): Promise<string> {
   return token;
 }
 
-/** Revokes the group's active invite link and creates a new one. Callers check the creator first. */
-export async function replaceInvite({ group }: GroupAccess): Promise<void> {
+/**
+ * Revokes the group's active invite link, creates a new one and records the revocation by the
+ * signed-in user, all in one transaction. Callers check the creator first.
+ */
+export async function replaceInvite({ group, user }: GroupAccess): Promise<void> {
   await db.transaction(async (tx) => {
-    await tx
+    const revoked = await tx
       .update(groupInvites)
       .set({ revokedAt: sql`now()` })
-      .where(and(eq(groupInvites.groupId, group.id), isNull(groupInvites.revokedAt)));
+      .where(and(eq(groupInvites.groupId, group.id), isNull(groupInvites.revokedAt)))
+      .returning({ id: groupInvites.id });
+    if (revoked.length > 0) {
+      await tx
+        .insert(membershipActivity)
+        .values({ groupId: group.id, ...inviteRevokedEntry(user.id) });
+    }
     await ensureInvite(tx, group.id);
   });
 }
@@ -73,7 +83,8 @@ export async function findInvite(token: string, userId: string | null): Promise<
 }
 
 /**
- * Adds `userId` to the group of an active invite; does nothing when they are a member already.
+ * Adds `userId` to the group of an active invite and records the join in the same transaction;
+ * does nothing when they are a member already.
  * Returns the group id, or null when the link is unknown or revoked. The invite row is locked so a
  * revoke running at the same time either happens first (and the join fails) or waits.
  */
@@ -86,7 +97,16 @@ export async function joinByInvite(token: string, userId: string): Promise<strin
       .limit(1)
       .for("share");
     if (!invite) return null;
-    await tx.insert(groupMembers).values({ groupId: invite.groupId, userId }).onConflictDoNothing();
+    const joined = await tx
+      .insert(groupMembers)
+      .values({ groupId: invite.groupId, userId })
+      .onConflictDoNothing()
+      .returning({ userId: groupMembers.userId });
+    if (joined.length > 0) {
+      await tx
+        .insert(membershipActivity)
+        .values({ groupId: invite.groupId, ...joinedEntry(userId) });
+    }
     return invite.groupId;
   });
 }

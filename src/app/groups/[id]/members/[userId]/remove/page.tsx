@@ -9,6 +9,7 @@ import { canRemoveMember } from "@/lib/groups/leave";
 import { type GroupAccess, requireMembership } from "@/lib/groups/membership";
 import { findMember, type GroupMember } from "@/lib/groups/queries";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 
 type Props = { params: Promise<{ id: string; userId: string }> };
 
@@ -34,20 +35,20 @@ async function load(
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { access, member } = await load(params);
-  const t = await getTranslations("RemoveMember");
-  return { title: pageTitle(t("title", { email: member.email, group: access.group.name })) };
+  const [t, user] = await Promise.all([getTranslations("RemoveMember"), getUserLabel()]);
+  return { title: pageTitle(t("title", { email: user(member.email), group: access.group.name })) };
 }
 
 /** Confirm step before removing a member: a plain page with one button, so it works without JavaScript. */
 export default async function RemoveMemberPage({ params }: Props) {
   const { access, member } = await load(params);
   const { group } = access;
-  const t = await getTranslations("RemoveMember");
+  const [t, user] = await Promise.all([getTranslations("RemoveMember"), getUserLabel()]);
 
   return (
     <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
       <h1 className="text-3xl font-semibold tracking-tight break-words">
-        {t("title", { email: member.email, group: group.name })}
+        {t("title", { email: user(member.email), group: group.name })}
       </h1>
       <p>{t("body")}</p>
       <div className="flex flex-wrap gap-2">

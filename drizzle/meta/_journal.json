@@ -50,6 +50,20 @@
       "when": 1797708928301,
       "tag": "0006_currencies",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797713740194,
+      "tag": "0007_membership_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797716662157,
+      "tag": "0008_dear_peter_quill",
+      "breakpoints": true
     }
   ]
 }

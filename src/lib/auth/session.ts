@@ -19,9 +19,10 @@ export async function findOrCreateUser(email: string): Promise<CurrentUser> {
     .values({ email })
     // A no-op update so `returning` also yields the row when it already exists.
     .onConflictDoUpdate({ target: users.email, set: { email } })
-    .returning({ id: users.id, email: users.email });
+    .returning({ id: users.id });
   if (!user) throw new Error("Could not create user");
-  return user;
+  // A deleted account has no email any more, so the same address always gets a new, empty account.
+  return { id: user.id, email };
 }
 
 /** Starts a 30-day session for the user and sets the session cookie. */
@@ -47,7 +48,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
-  return row ?? null;
+  // A deleted account has no sessions; its email is null, which also rules it out here.
+  return row?.email ? { id: row.id, email: row.email } : null;
 });
 
 /** The signed-in user; otherwise redirects to sign-in, returning to `nextPath` afterwards. */

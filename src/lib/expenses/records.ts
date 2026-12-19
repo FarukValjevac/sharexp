@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
 import { isRate } from "@/lib/rates/convert";
 import { isIsoDate } from "@/lib/rates/ecb-feed";
+import type { UserEmail } from "@/lib/users/display";
 import type { BalanceExpense } from "./balances";
 import type { ConvertedExpense } from "./conversion";
 import type { SplitMode } from "./split";
@@ -122,12 +123,12 @@ export function groupShareRows(rows: readonly ShareRow[]): StoredBalanceExpense[
 }
 
 /** A person shown on the expense form. */
-export type ExpensePerson = { userId: string; email: string };
+export type ExpensePerson = { userId: string; email: UserEmail };
 
 /** An expense with its payer and participants, as `getExpense` reads it. */
 export type ExpensePeople = {
   paidBy: string;
-  payerEmail: string;
+  payerEmail: UserEmail;
   shares: readonly ExpensePerson[];
 };
 

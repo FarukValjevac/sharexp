@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, lte, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, type DbExecutor } from "@/db/client";
 import {
@@ -12,7 +13,9 @@ import {
   users,
 } from "@/db/schema";
 import type { GroupAccess } from "@/lib/groups/membership";
+import type { UserEmail } from "@/lib/users/display";
 import type { ConvertedExpense, ExpenseOriginal } from "./conversion";
+import { containsPattern, type ExpenseFilters } from "./filters";
 import {
   assertStorableConversion,
   assertStorableExpense,
@@ -39,7 +42,7 @@ export type ExpenseListItem = {
   original: ExpenseOriginal;
   splitMode: SplitMode;
   paidBy: string;
-  payerEmail: string;
+  payerEmail: UserEmail;
   createdAt: Date;
 };
 
@@ -62,19 +65,75 @@ const listColumns = {
   createdAt: expenses.createdAt,
 };
 
-/** The group's expenses, newest first (by date, then by when they were recorded), with the payer's email. */
-export async function listExpenses({ group }: GroupAccess): Promise<ExpenseListItem[]> {
+/**
+ * The group's expenses, newest first (by date, then by when they were recorded), with the payer's
+ * email; only those matching every given filter (checked by `parseExpenseFilters`).
+ */
+export async function listExpenses(
+  { group }: GroupAccess,
+  filters: ExpenseFilters = {},
+): Promise<ExpenseListItem[]> {
+  const conditions = [eq(expenses.groupId, group.id)];
+  if (filters.q) conditions.push(ilike(expenses.description, containsPattern(filters.q)));
+  if (filters.payer) conditions.push(eq(expenses.paidBy, filters.payer));
+  if (filters.participant) {
+    conditions.push(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(expenseShares)
+          .where(
+            and(
+              eq(expenseShares.expenseId, expenses.id),
+              eq(expenseShares.userId, filters.participant),
+            ),
+          ),
+      ),
+    );
+  }
+  if (filters.from) conditions.push(gte(expenses.spentOn, filters.from));
+  if (filters.to) conditions.push(lte(expenses.spentOn, filters.to));
+  if (filters.currency) conditions.push(eq(expenses.originalCurrency, filters.currency));
   return db
     .select(listColumns)
     .from(expenses)
     .innerJoin(users, eq(users.id, expenses.paidBy))
-    .where(eq(expenses.groupId, group.id))
+    .where(and(...conditions))
     .orderBy(desc(expenses.spentOn), desc(expenses.createdAt), desc(expenses.id));
+}
+
+/** Everyone who paid or shares an expense of the group, each once, with their email. */
+export async function listExpensePeople({
+  group,
+}: GroupAccess): Promise<{ userId: string; email: UserEmail }[]> {
+  const payers = db
+    .select({ userId: users.id, email: users.email })
+    .from(expenses)
+    .innerJoin(users, eq(users.id, expenses.paidBy))
+    .where(eq(expenses.groupId, group.id));
+  const sharers = db
+    .select({ userId: users.id, email: users.email })
+    .from(expenseShares)
+    .innerJoin(expenses, eq(expenses.id, expenseShares.expenseId))
+    .innerJoin(users, eq(users.id, expenseShares.userId))
+    .where(eq(expenses.groupId, group.id));
+  // `union` drops duplicates.
+  return union(payers, sharers);
+}
+
+/** The currencies the group's expenses were entered in, each once, sorted. */
+export async function listExpenseCurrencies({ group }: GroupAccess): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ currency: expenses.originalCurrency })
+    .from(expenses)
+    .where(eq(expenses.groupId, group.id))
+    .orderBy(asc(expenses.originalCurrency));
+  return rows.map((row) => row.currency);
 }
 
 export type ExpenseShareDetail = {
   userId: string;
-  email: string;
+  email: UserEmail;
   amountMinor: number;
   inputValue: number | null;
 };
@@ -117,6 +176,37 @@ export const getExpense = cache(async function getExpense(
     .orderBy(sql`${groupMembers.joinedAt} asc nulls last`, asc(expenseShares.userId));
   return { ...expense, shares };
 });
+
+/**
+ * The participants' emails of every expense of the group, by expense id, each list in the same
+ * order as `getExpense` gives the shares (current members in join order, then others by user id).
+ */
+export async function listParticipantEmails({
+  group,
+}: GroupAccess): Promise<Map<string, UserEmail[]>> {
+  const rows = await db
+    .select({ expenseId: expenseShares.expenseId, email: users.email })
+    .from(expenseShares)
+    .innerJoin(expenses, eq(expenses.id, expenseShares.expenseId))
+    .innerJoin(users, eq(users.id, expenseShares.userId))
+    .leftJoin(
+      groupMembers,
+      and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, expenseShares.userId)),
+    )
+    .where(eq(expenses.groupId, group.id))
+    .orderBy(
+      asc(expenseShares.expenseId),
+      sql`${groupMembers.joinedAt} asc nulls last`,
+      asc(expenseShares.userId),
+    );
+  const byExpense = new Map<string, UserEmail[]>();
+  for (const { expenseId, email } of rows) {
+    const list = byExpense.get(expenseId);
+    if (list) list.push(email);
+    else byExpense.set(expenseId, [email]);
+  }
+  return byExpense;
+}
 
 async function recordActivity(
   tx: Tx,
@@ -254,46 +344,12 @@ export async function deleteExpense(access: GroupAccess, expenseId: unknown): Pr
   });
 }
 
-export type ActivityEntry = {
-  id: string;
-  kind: ExpenseActivityKind;
-  actorId: string;
-  actorEmail: string;
-  /** Null once the expense was deleted. */
-  expenseId: string | null;
-  description: string;
-  amountMinor: number;
-  currency: string;
-  createdAt: Date;
-};
-
-/** The group's latest activity entries, newest first, with the actor's email. */
-export async function listActivity({ group }: GroupAccess, limit = 20): Promise<ActivityEntry[]> {
-  return db
-    .select({
-      id: expenseActivity.id,
-      kind: expenseActivity.kind,
-      actorId: expenseActivity.actorId,
-      actorEmail: users.email,
-      expenseId: expenseActivity.expenseId,
-      description: expenseActivity.description,
-      amountMinor: expenseActivity.amountMinor,
-      currency: expenseActivity.currency,
-      createdAt: expenseActivity.createdAt,
-    })
-    .from(expenseActivity)
-    .innerJoin(users, eq(users.id, expenseActivity.actorId))
-    .where(eq(expenseActivity.groupId, group.id))
-    .orderBy(desc(expenseActivity.createdAt), desc(expenseActivity.id))
-    .limit(limit);
-}
-
 /**
  * Every expense of the group with who paid and each participant's part: the input for balances.
  * Runs on `executor` (default: the pool).
  */
 export async function listGroupShares(
-  { group }: GroupAccess,
+  { group }: { group: { id: string } },
   executor: DbExecutor = db,
 ): Promise<StoredBalanceExpense[]> {
   const rows = await executor

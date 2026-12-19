@@ -1,0 +1,113 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { expect, signIn, test } from "./auth";
+import {
+  addExpense,
+  addPayment,
+  createGroup,
+  inviteLink,
+  joinedMember,
+  removeMember,
+} from "./groups";
+
+/** The balances section's line for `email` on the group page that is open. */
+const balanceLine = (page: Page, email: string) =>
+  page.getByRole("region", { name: "Balances" }).getByRole("listitem").filter({ hasText: email });
+
+test("a creator deletes their account after settling up; the group keeps their history", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const email = `${randomUUID()}@example.test`;
+  await signIn(page, email);
+  const name = `Cabin ${randomUUID().slice(0, 8)}`;
+  const groupId = await createGroup(page, name);
+  const link = await inviteLink(page);
+  const bea = await joinedMember(browser, extraHTTPHeaders, link, name);
+  const cem = await joinedMember(browser, extraHTTPHeaders, link, name);
+
+  // I pay 90.00 for all three: I am owed 60.00.
+  await page.reload();
+  await addExpense(page, { description: "Firewood", amount: "90.00" });
+
+  // Refused while my balance is not zero: the page names the group and the amount.
+  await page.getByRole("link", { name: "Account" }).click();
+  await page.getByRole("link", { name: "Delete my account" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "You cannot delete your account yet" }),
+  ).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText(
+    "you are owed €60.00",
+  );
+  await expect(page.getByRole("button", { name: "Delete my account" })).toHaveCount(0);
+
+  // Both pay me back; Cem also pays Bea 10.00, so they keep balances between them.
+  await bea.page.reload();
+  await addPayment(bea.page, { to: email, amount: "30.00" });
+  await cem.page.reload();
+  await addPayment(cem.page, { to: email, amount: "30.00" });
+  await addPayment(cem.page, { to: bea.email, amount: "10.00" });
+  await bea.page.reload();
+  await expect(balanceLine(bea.page, bea.email)).toContainText("owes €10.00");
+  await expect(balanceLine(bea.page, cem.email)).toContainText("is owed €10.00");
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Delete your account?" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Account" })).toHaveCount(0);
+
+  // Bea joined first, so she is the creator now; the others' balances did not change.
+  await bea.page.reload();
+  const members = bea.page.getByRole("region", { name: "Members" });
+  await expect(members.getByRole("listitem").filter({ hasText: bea.email })).toContainText(
+    "Creator",
+  );
+  await expect(members).not.toContainText(email);
+  await expect(balanceLine(bea.page, bea.email)).toContainText("owes €10.00");
+  await expect(balanceLine(bea.page, cem.email)).toContainText("is owed €10.00");
+  await expect(bea.page.getByText("Paid by Deleted member")).toBeVisible();
+  await expect(
+    bea.page
+      .getByRole("region", { name: "Payments" })
+      .getByText(`${bea.email} paid Deleted member €30.00`),
+  ).toBeVisible();
+  await expect(bea.page.getByText("Deleted member left the group")).toBeVisible();
+  await expect(bea.page.locator("main")).not.toContainText(email);
+
+  // The search filters and the CSV export show the label too, never the old address.
+  await bea.page.goto(`/groups/${groupId}/expenses`);
+  await expect(bea.page.getByLabel("Paid by").locator("option")).toContainText(["Deleted member"]);
+  const csv = await (await bea.page.request.get(`/groups/${groupId}/export.csv`)).text();
+  expect(csv).toContain("Deleted member");
+  expect(csv).not.toContain(email);
+
+  // In German the label is translated.
+  await bea.context.addCookies([
+    { name: "NEXT_LOCALE", value: "de", url: new URL(bea.page.url()).origin },
+  ]);
+  await bea.page.goto(`/groups/${groupId}`);
+  await expect(bea.page.getByText("Bezahlt von Gelöschtes Mitglied")).toBeVisible();
+  await bea.context.clearCookies({ name: "NEXT_LOCALE" });
+
+  // The new creator can revoke the invite link and remove members.
+  await bea.page.goto(`/groups/${groupId}`);
+  await bea.page.getByRole("button", { name: "Revoke link" }).click();
+  await expect(bea.page.getByLabel("Invite link")).not.toHaveValue(link);
+  await removeMember(bea.page, cem.email);
+
+  // Signing in again with the same address starts a new, empty account.
+  await signIn(page, email);
+  await expect(page.getByText(name)).toHaveCount(0);
+  const response = await page.request.get(`/groups/${groupId}`);
+  expect(response.status()).toBe(404);
+
+  await bea.context.close();
+  await cem.context.close();
+});
+
+test("signed out, the delete page asks to sign in", async ({ page }) => {
+  await page.goto("/account/delete");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Fdelete$/);
+});

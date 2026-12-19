@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -24,6 +25,14 @@ export default async function SignInPage({
       <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
       <p className="text-muted-foreground">{t("intro")}</p>
       <SignInForm next={next} />
+      <p className="text-muted-foreground text-sm">
+        <Link
+          href="/privacy"
+          className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+        >
+          {t("privacyLink")}
+        </Link>
+      </p>
     </main>
   );
 }

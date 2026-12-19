@@ -27,7 +27,8 @@ const VALUE_MODES: { mode: ValueMode; visible: string }[] = [
   { mode: "exact", visible: "group-has-[#mode-exact:checked]/expense:flex" },
 ];
 
-export type ExpenseFormMember = { userId: string; email: string };
+/** A person the form offers; `label` is their email or "Deleted member" (`getUserLabel`). */
+export type ExpenseFormMember = { userId: string; label: string };
 
 type Props = {
   action: (state: ExpenseFormState, form: FormData) => Promise<ExpenseFormState>;
@@ -190,7 +191,7 @@ export function ExpenseForm({
       >
         {members.map((member) => (
           <option key={member.userId} value={member.userId}>
-            {member.email}
+            {member.label}
           </option>
         ))}
       </select>
@@ -237,7 +238,7 @@ export function ExpenseForm({
                   value={member.userId}
                   defaultChecked={values.participants.includes(member.userId)}
                 />
-                <span className="break-all">{member.email}</span>
+                <span className="break-all">{member.label}</span>
               </label>
               {VALUE_MODES.map(({ mode, visible }) => {
                 const name = valueField(mode, member.userId);
@@ -246,7 +247,7 @@ export function ExpenseForm({
                   <div key={mode} className={cn("hidden items-center gap-2 ps-6", visible)}>
                     <label htmlFor={id} className="text-sm">
                       {t(`value.${mode}`, { currency })}
-                      <span className="sr-only"> {t("valueFor", { email: member.email })}</span>
+                      <span className="sr-only"> {t("valueFor", { email: member.label })}</span>
                     </label>
                     <input
                       id={id}

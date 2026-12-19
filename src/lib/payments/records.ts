@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { BalanceLine } from "@/lib/expenses/balance-lines";
 import type { BalanceExpense } from "@/lib/expenses/balances";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
+import type { UserEmail } from "@/lib/users/display";
 
 /** Longest note on a payment, in code points (a database check matches). */
 export const NOTE_MAX = 200;
@@ -55,7 +56,7 @@ export function paymentAsExpense({
 }
 
 /** A person who may send or receive a payment. */
-export type PaymentParty = { userId: string; email: string; isMember: boolean };
+export type PaymentParty = { userId: string; email: UserEmail; isMember: boolean };
 
 /**
  * The sender and receiver of a stored payment, as `keep` for `paymentParties` when it is edited.
@@ -64,8 +65,8 @@ export type PaymentParty = { userId: string; email: string; isMember: boolean };
 export function partiesOnPayment(payment: {
   fromUserId: string;
   toUserId: string;
-  fromEmail: string;
-  toEmail: string;
+  fromEmail: UserEmail;
+  toEmail: UserEmail;
 }): PaymentParty[] {
   return [
     { userId: payment.fromUserId, email: payment.fromEmail, isMember: false },

@@ -6,6 +6,7 @@ import { cache } from "react";
 import { db, type DbExecutor, type DbTransaction as Tx } from "@/db/client";
 import { type ExpenseActivityKind, paymentActivity, payments, users } from "@/db/schema";
 import type { GroupAccess } from "@/lib/groups/membership";
+import type { UserEmail } from "@/lib/users/display";
 import {
   assertStorablePayment,
   type BalancePayment,
@@ -19,8 +20,8 @@ const receiver = alias(users, "receiver");
 export type PaymentListItem = PaymentWrite & {
   id: string;
   currency: string;
-  fromEmail: string;
-  toEmail: string;
+  fromEmail: UserEmail;
+  toEmail: UserEmail;
   createdAt: Date;
 };
 
@@ -179,53 +180,12 @@ export async function deletePayment(access: GroupAccess, paymentId: unknown): Pr
   });
 }
 
-export type PaymentActivityEntry = Snapshot & {
-  id: string;
-  kind: ExpenseActivityKind;
-  actorId: string;
-  actorEmail: string;
-  /** Null once the payment was deleted. */
-  paymentId: string | null;
-  fromEmail: string;
-  toEmail: string;
-  createdAt: Date;
-};
-
-/** The group's latest payment activity entries, newest first, with the emails of everyone named. */
-export async function listPaymentActivity(
-  { group }: GroupAccess,
-  limit = 20,
-): Promise<PaymentActivityEntry[]> {
-  return db
-    .select({
-      id: paymentActivity.id,
-      kind: paymentActivity.kind,
-      actorId: paymentActivity.actorId,
-      actorEmail: users.email,
-      paymentId: paymentActivity.paymentId,
-      fromUserId: paymentActivity.fromUserId,
-      toUserId: paymentActivity.toUserId,
-      fromEmail: sender.email,
-      toEmail: receiver.email,
-      amountMinor: paymentActivity.amountMinor,
-      currency: paymentActivity.currency,
-      createdAt: paymentActivity.createdAt,
-    })
-    .from(paymentActivity)
-    .innerJoin(users, eq(users.id, paymentActivity.actorId))
-    .innerJoin(sender, eq(sender.id, paymentActivity.fromUserId))
-    .innerJoin(receiver, eq(receiver.id, paymentActivity.toUserId))
-    .where(eq(paymentActivity.groupId, group.id))
-    .orderBy(desc(paymentActivity.createdAt), desc(paymentActivity.id))
-    .limit(limit);
-}
-
 /**
  * Every payment of the group as balances need it, oldest first. Runs on `executor` (default: the
  * pool).
  */
 export async function listGroupPayments(
-  { group }: GroupAccess,
+  { group }: { group: { id: string } },
   executor: DbExecutor = db,
 ): Promise<BalancePayment[]> {
   return executor

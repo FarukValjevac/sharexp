@@ -3,9 +3,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
+import { activityPage } from "@/lib/activity/queries";
 import { currencyLabel } from "@/lib/currencies";
 import { groupBalances } from "@/lib/expenses/balance-queries";
-import { listActivity, listExpenses } from "@/lib/expenses/queries";
+import { listExpenses } from "@/lib/expenses/queries";
 import { revokeInviteLink } from "@/lib/groups/actions";
 import { getInviteToken } from "@/lib/groups/invite-queries";
 import { canRevokeInvite, invitePath } from "@/lib/groups/invites";
@@ -14,18 +15,22 @@ import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { appUrl } from "@/lib/mail-config";
 import { formatMoney } from "@/lib/money";
-import { mergeFeed } from "@/lib/payments/feed";
-import { listPaymentActivity, listPayments } from "@/lib/payments/queries";
+import { listPayments } from "@/lib/payments/queries";
 import {
   canMarkPaid,
   STALE_NOTICE,
   settleNotice,
   settlePath,
   settleSuggestions,
+  type SuggestionPerson,
 } from "@/lib/settle/suggestions";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
+import { ActivityList } from "./activity/activity-list";
+import { ExpenseList } from "./expenses/expense-list";
 
-const FEED_LENGTH = 20;
+/** Entries of the activity feed the group page shows; the rest are on the activity page. */
+const PREVIEW_LENGTH = 10;
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -48,36 +53,27 @@ export default async function GroupPage({ params, searchParams }: Props) {
   const notice = settleNotice((await searchParams).notice);
   const { group, user } = access;
   const members = await listMembers(access);
-  const [t, locale, inviteToken, balances, expenses, payments, expenseActivity, paymentActivity] =
-    await Promise.all([
+  const [t, label, locale, inviteToken, balances, expenses, payments, activity] = await Promise.all(
+    [
       getTranslations("Group"),
+      getUserLabel(),
       getLocale(),
       getInviteToken(access),
       groupBalances(access, { members }),
       listExpenses(access),
       listPayments(access),
-      listActivity(access, FEED_LENGTH),
-      listPaymentActivity(access, FEED_LENGTH),
-    ]);
-  const activity = mergeFeed(expenseActivity, paymentActivity, FEED_LENGTH);
+      activityPage(access, { limit: PREVIEW_LENGTH }),
+    ],
+  );
   const suggestions = settleSuggestions(balances);
-  const person = ({ email, isMember }: { email: string; isMember: boolean }) =>
-    isMember ? email : t("settle.former", { email });
+  const person = ({ email, isMember }: SuggestionPerson) =>
+    isMember || email === null ? label(email) : t("settle.former", { email });
   const mine = balances.find((line) => line.userId === user.id)?.balanceMinor ?? 0;
   const leave = canLeaveGroup(access, mine);
   const currency = currencyLabel(group.currency, locale);
   const money = (amountMinor: number) => formatMoney(amountMinor, group.currency, locale);
   // `spent_on` is a calendar date: format it in UTC so no time zone shifts the day.
   const spentOn = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
-  // The server's time zone, named, until users can pick their own.
-  const happenedAt = new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
   const inviteLink = inviteUrl(inviteToken);
 
   return (
@@ -90,6 +86,12 @@ export default async function GroupPage({ params, searchParams }: Props) {
       </Link>
       <h1 className="text-3xl font-semibold tracking-tight break-words">{group.name}</h1>
       <p className="text-muted-foreground">{t("currency", { currency })}</p>
+      <Button asChild variant="outline" size="sm">
+        {/* A plain link: the route handler answers with a download, not a page. */}
+        <a href={`/groups/${group.id}/export.csv`} download>
+          {t("exportCsv")}
+        </a>
+      </Button>
       {notice && (
         <p role="alert" className="border-border rounded-md border px-3 py-2">
           {notice === STALE_NOTICE ? t("settle.stale") : t("settle.tooLarge")}
@@ -100,55 +102,18 @@ export default async function GroupPage({ params, searchParams }: Props) {
         <h2 id="expenses" className="text-xl font-semibold">
           {t("expenses.title")}
         </h2>
-        <Button asChild>
-          <Link href={`/groups/${group.id}/expenses/new`}>{t("expenses.add")}</Link>
-        </Button>
+        <span className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href={`/groups/${group.id}/expenses/new`}>{t("expenses.add")}</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/groups/${group.id}/expenses`}>{t("expenses.search")}</Link>
+          </Button>
+        </span>
         {expenses.length === 0 ? (
           <p className="text-muted-foreground">{t("expenses.none")}</p>
         ) : (
-          <ul className="flex w-full flex-col divide-y">
-            {expenses.map((expense) => (
-              <li key={expense.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
-                <span className="font-medium break-words">{expense.description}</span>
-                <span className="tabular-nums">
-                  {formatMoney(expense.amountMinor, expense.currency, locale)}
-                  {expense.original.currency !== expense.currency &&
-                    ` (${formatMoney(expense.original.amountMinor, expense.original.currency, locale, "code")})`}
-                </span>
-                <span className="text-muted-foreground text-sm">
-                  {spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}
-                </span>
-                {expense.original.rateDate !== expense.spentOn && (
-                  <span className="text-muted-foreground text-sm">
-                    {t("expenses.rateOf", {
-                      date: spentOn.format(new Date(`${expense.original.rateDate}T00:00:00Z`)),
-                    })}
-                  </span>
-                )}
-                <span className="text-muted-foreground text-sm break-all">
-                  {t("expenses.paidBy", { email: expense.payerEmail })}
-                </span>
-                <span className="flex gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <Link
-                      href={`/groups/${group.id}/expenses/${expense.id}/edit`}
-                      aria-label={t("expenses.editLabel", { description: expense.description })}
-                    >
-                      {t("expenses.edit")}
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link
-                      href={`/groups/${group.id}/expenses/${expense.id}/delete`}
-                      aria-label={t("expenses.deleteLabel", { description: expense.description })}
-                    >
-                      {t("expenses.delete")}
-                    </Link>
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ExpenseList groupId={group.id} expenses={expenses} />
         )}
       </section>
 
@@ -167,8 +132,8 @@ export default async function GroupPage({ params, searchParams }: Props) {
               <li key={payment.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
                 <span className="break-words">
                   {t("payments.entry", {
-                    from: payment.fromEmail,
-                    to: payment.toEmail,
+                    from: label(payment.fromEmail),
+                    to: label(payment.toEmail),
                     amount: formatMoney(payment.amountMinor, payment.currency, locale),
                   })}
                 </span>
@@ -183,8 +148,8 @@ export default async function GroupPage({ params, searchParams }: Props) {
                     <Link
                       href={`/groups/${group.id}/payments/${payment.id}/edit`}
                       aria-label={t("payments.editLabel", {
-                        from: payment.fromEmail,
-                        to: payment.toEmail,
+                        from: label(payment.fromEmail),
+                        to: label(payment.toEmail),
                         amount: formatMoney(payment.amountMinor, payment.currency, locale),
                       })}
                     >
@@ -195,8 +160,8 @@ export default async function GroupPage({ params, searchParams }: Props) {
                     <Link
                       href={`/groups/${group.id}/payments/${payment.id}/delete`}
                       aria-label={t("payments.deleteLabel", {
-                        from: payment.fromEmail,
-                        to: payment.toEmail,
+                        from: label(payment.fromEmail),
+                        to: label(payment.toEmail),
                         amount: formatMoney(payment.amountMinor, payment.currency, locale),
                       })}
                     >
@@ -217,7 +182,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
         <ul className="flex w-full flex-col gap-1">
           {balances.map((line) => (
             <li key={line.userId} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="break-all">{line.email}</span>
+              <span className="break-all">{label(line.email)}</span>
               {line.userId === user.id && (
                 <span className="text-muted-foreground text-sm">({t("you")})</span>
               )}
@@ -283,38 +248,14 @@ export default async function GroupPage({ params, searchParams }: Props) {
         <h2 id="activity" className="text-xl font-semibold">
           {t("activity.title")}
         </h2>
-        {activity.length === 0 ? (
+        {activity.items.length === 0 ? (
           <p className="text-muted-foreground">{t("activity.none")}</p>
         ) : (
-          <ul className="flex w-full flex-col gap-1">
-            {activity.map(({ type, entry }) => (
-              <li key={`${type}-${entry.id}`} className="flex flex-wrap items-baseline gap-x-3">
-                <span className="break-words">
-                  {type === "expense"
-                    ? t("activity.entry", {
-                        kind: entry.kind,
-                        email: entry.actorEmail,
-                        description: entry.description,
-                        amount: formatMoney(entry.amountMinor, entry.currency, locale),
-                      })
-                    : t("activity.payment", {
-                        kind: entry.kind,
-                        email: entry.actorEmail,
-                        from: entry.fromEmail,
-                        to: entry.toEmail,
-                        amount: formatMoney(entry.amountMinor, entry.currency, locale),
-                      })}
-                </span>
-                <time
-                  dateTime={entry.createdAt.toISOString()}
-                  className="text-muted-foreground text-sm"
-                >
-                  {happenedAt.format(entry.createdAt)}
-                </time>
-              </li>
-            ))}
-          </ul>
+          <ActivityList items={activity.items} />
         )}
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/groups/${group.id}/activity`}>{t("activity.all")}</Link>
+        </Button>
       </section>
 
       <section aria-labelledby="members" className="flex w-full flex-col gap-2">
@@ -324,7 +265,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
         <ul className="flex flex-col gap-1">
           {members.map((member) => (
             <li key={member.userId} className="flex flex-wrap items-center gap-2">
-              <span className="break-all">{member.email}</span>
+              <span className="break-all">{label(member.email)}</span>
               {member.userId === user.id && (
                 <span className="text-muted-foreground text-sm">({t("you")})</span>
               )}
@@ -337,7 +278,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
                 <Button asChild variant="outline" size="sm">
                   <Link
                     href={`/groups/${group.id}/members/${member.userId}/remove`}
-                    aria-label={t("remove.label", { email: member.email })}
+                    aria-label={t("remove.label", { email: label(member.email) })}
                   >
                     {t("remove.action")}
                   </Link>

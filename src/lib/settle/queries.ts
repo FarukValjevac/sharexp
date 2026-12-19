@@ -29,8 +29,9 @@ export async function groupSuggestions(
 }
 
 // First key of the two-key advisory lock taken while marking a transfer as paid in a group; the
-// sign-in rate limit uses 1 and 2 (src/lib/auth/login-requests.ts).
-const SETTLE_LOCK = 3;
+// sign-in rate limit uses 1 and 2 (src/lib/auth/login-requests.ts). Deleting an account takes it
+// too (src/lib/account/delete-queries.ts).
+export const SETTLE_LOCK = 3;
 
 type MarkResult = { recorded: true } | { recorded: false; notice: SettleNotice };
 

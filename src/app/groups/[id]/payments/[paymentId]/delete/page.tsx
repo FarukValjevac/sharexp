@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { deletePayment } from "@/lib/payments/actions";
 import { getPayment } from "@/lib/payments/queries";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 
 type Props = { params: Promise<{ id: string; paymentId: string }> };
 
@@ -29,15 +30,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DeletePaymentPage({ params }: Props) {
   const { access, payment } = await load(params);
   const { group } = access;
-  const [t, locale] = await Promise.all([getTranslations("DeletePayment"), getLocale()]);
+  const [t, locale, user] = await Promise.all([
+    getTranslations("DeletePayment"),
+    getLocale(),
+    getUserLabel(),
+  ]);
 
   return (
     <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
       <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
       <p className="break-words">
         {t("body", {
-          from: payment.fromEmail,
-          to: payment.toEmail,
+          from: user(payment.fromEmail),
+          to: user(payment.toEmail),
           amount: formatMoney(payment.amountMinor, payment.currency, locale),
         })}
       </p>

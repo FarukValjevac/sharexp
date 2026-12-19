@@ -210,13 +210,16 @@ test("a member edits and deletes a payment by keyboard; balances follow and the 
   await expect(page).toHaveURL(`/groups/${id}`);
   await expect(page.getByText("No payments yet.")).toBeVisible();
   await expect(balanceOf(page, member.email)).toContainText("owes €15.00");
-  await expect(activityItems(page)).toHaveCount(4);
+  // The four changes, then both members joining.
+  await expect(activityItems(page)).toHaveCount(6);
   await expect(activityItems(page).first()).toContainText(`${email} deleted a payment: ${edited}`);
   await expect(activityItems(page).nth(1)).toContainText(`${email} edited a payment: ${edited}`);
   await expect(activityItems(page).nth(2)).toContainText(
     `${member.email} recorded a payment: ${entry}`,
   );
   await expect(activityItems(page).nth(3)).toContainText(`${email} added Dinner`);
+  await expect(activityItems(page).nth(4)).toContainText(`${member.email} joined the group`);
+  await expect(activityItems(page).nth(5)).toContainText(`${email} joined the group`);
 });
 
 test("a party who left stays valid when their payment is edited; no one else may be named", async ({
@@ -279,7 +282,10 @@ test("a party who left stays valid when their payment is edited; no one else may
   expect((await post({ to: cId!, note: "To C" })).status()).toBe(200);
   expect((await post({ from: cId!, note: "From C" })).status()).toBe(200);
   await page.goto(`/groups/${id}`);
-  await expect(page.getByText(c.email)).toHaveCount(0);
+  // C shows only in the activity (joined, removed), never on a payment or in the money sections.
+  for (const region of ["Payments", "Balances", "Settle up", "Members"]) {
+    await expect(page.getByRole("region", { name: region }).getByText(c.email)).toHaveCount(0);
+  }
   await expect(line).toContainText("Cash");
   expect((await post({ note: "Cash again" })).status()).toBe(303);
   await page.reload();

@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,9 @@ export async function SiteHeader() {
           <span className="text-muted-foreground text-sm">
             {t("signedInAs")} <span className="text-foreground">{user.email}</span>
           </span>
+          <Button asChild variant="ghost">
+            <Link href="/account">{t("account")}</Link>
+          </Button>
           <Button type="submit" variant="outline">
             {t("signOut")}
           </Button>

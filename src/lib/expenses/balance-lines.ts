@@ -1,5 +1,7 @@
+import type { UserEmail } from "@/lib/users/display";
+
 /** A person as the balances section shows them. */
-export type BalancePerson = { userId: string; email: string };
+export type BalancePerson = { userId: string; email: UserEmail };
 
 /** One row of the group's balances: positive means the group owes them, negative that they owe. */
 export type BalanceLine = BalancePerson & { balanceMinor: number; isMember: boolean };

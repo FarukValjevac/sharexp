@@ -16,7 +16,7 @@ Stack: Next.js, TypeScript, Postgres, Playwright. Runs locally with Docker Compo
 
 The full request and the milestones are in [docs/product.md](docs/product.md).
 
-**Status:** milestone M0 (foundation) done; M1 (accounts and groups) next.
+**Status:** all milestones (M0 to M5) are done.
 
 ## Run it locally
 

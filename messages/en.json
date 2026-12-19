@@ -31,6 +31,7 @@
     "creator": "Creator",
     "you": "you",
     "allGroups": "All groups",
+    "exportCsv": "Export as CSV",
     "expenses": {
       "title": "Expenses",
       "add": "Add expense",
@@ -40,7 +41,8 @@
       "editLabel": "Edit {description}",
       "delete": "Delete",
       "deleteLabel": "Delete {description}",
-      "rateOf": "rate of {date}"
+      "rateOf": "rate of {date}",
+      "search": "Search expenses"
     },
     "payments": {
       "title": "Payments",
@@ -74,7 +76,9 @@
       "title": "Activity",
       "none": "Nothing has happened yet.",
       "entry": "{email} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})",
-      "payment": "{email} {kind, select, added {recorded} edited {edited} other {deleted}} a payment: {from} paid {to} {amount}"
+      "payment": "{email} {kind, select, added {recorded} edited {edited} other {deleted}} a payment: {from} paid {to} {amount}",
+      "membership": "{kind, select, joined {{email} joined the group} left {{email} left the group} removed {{email} removed {subject} from the group} other {{email} revoked the invite link}}",
+      "all": "All activity"
     },
     "invite": {
       "title": "Invite people",
@@ -95,6 +99,57 @@
       "refused": {
         "creator": "You created this group, so you cannot leave it.",
         "balance": "{direction, select, owe {You owe {amount}} other {You are owed {amount}}}. You can leave once your balance is zero."
+      }
+    }
+  },
+  "Activity": {
+    "title": "Activity",
+    "back": "Back to the group",
+    "latest": "Latest entries",
+    "olderEntries": "Older entries",
+    "none": "Nothing has happened yet.",
+    "noOlder": "No older entries.",
+    "pages": "Activity pages",
+    "newest": "Newest",
+    "older": "Older"
+  },
+  "ExpenseSearch": {
+    "title": "Search expenses",
+    "back": "Back to the group",
+    "q": "Description contains",
+    "payer": "Paid by",
+    "participant": "Shared by",
+    "anyone": "Anyone",
+    "former": "{email} (former member)",
+    "from": "Date from",
+    "to": "Date to",
+    "currency": "Currency entered in",
+    "anyCurrency": "Any currency",
+    "submit": "Search",
+    "clear": "Clear filters",
+    "results": "Results",
+    "count": "{count, plural, =0 {No expenses match these filters.} one {# expense matches.} other {# expenses match.}}",
+    "countAll": "{count, plural, =0 {No expenses yet.} one {# expense.} other {# expenses.}}",
+    "error": {
+      "q": {
+        "tooLong": "The search text can be at most 100 characters long, so it was ignored.",
+        "controlCharacters": "The search text cannot contain line breaks, tabs or other control characters, so it was ignored."
+      },
+      "payer": {
+        "invalid": "That person is not in this group, so this filter was ignored."
+      },
+      "participant": {
+        "invalid": "That person is not in this group, so this filter was ignored."
+      },
+      "from": {
+        "invalid": "That is not a valid date, so it was ignored."
+      },
+      "to": {
+        "invalid": "That is not a valid date, so it was ignored.",
+        "beforeFrom": "The end date is before the start date, so both dates were ignored."
+      },
+      "currency": {
+        "invalid": "That is not a currency code, so this filter was ignored."
       }
     }
   },
@@ -260,7 +315,34 @@
   },
   "Header": {
     "signedInAs": "Signed in as",
+    "account": "Account",
     "signOut": "Sign out"
+  },
+  "Account": {
+    "title": "Your account",
+    "email": "Signed in with",
+    "export": {
+      "heading": "Export my data",
+      "body": "Download a JSON file with your account, your current and former groups, the expenses you paid or share, the payments you made or received and the activity you caused. Other people appear in it only by a user id, never by email.",
+      "button": "Export my data"
+    },
+    "delete": {
+      "heading": "Delete my account",
+      "body": "Removes your email address, signs you out everywhere and ends your memberships. Expenses and payments you were part of stay and show you as \"Deleted member\".",
+      "button": "Delete my account"
+    }
+  },
+  "DeleteAccount": {
+    "title": "Delete your account?",
+    "body": "This cannot be undone. Your email address, sessions and sign-in links are deleted and your memberships end. Expenses, payments and activity you were part of stay, so the other members' balances do not change; you are shown there as \"Deleted member\". If you created a group, the member who joined it earliest after you becomes its creator.",
+    "confirm": "Delete my account",
+    "cancel": "Cancel",
+    "refusedTitle": "You cannot delete your account yet",
+    "refusedBody": "Settle up first: your balance is not zero in these groups.",
+    "refusedLine": "{group}: {direction, select, owe {you owe {amount}} other {you are owed {amount}}}"
+  },
+  "Users": {
+    "deletedMember": "Deleted member"
   },
   "SignIn": {
     "title": "Sign in",
@@ -268,7 +350,8 @@
     "emailLabel": "Email",
     "submit": "Send sign-in link",
     "errorInvalid": "Enter a valid email address.",
-    "errorLimited": "Too many sign-in links were requested. Try again later."
+    "errorLimited": "Too many sign-in links were requested. Try again later.",
+    "privacyLink": "How sharexp handles your data"
   },
   "CheckEmail": {
     "title": "Check your email",
@@ -297,5 +380,56 @@
   },
   "ThemeToggle": {
     "label": "Dark mode"
+  },
+  "Footer": {
+    "privacy": "Privacy"
+  },
+  "Privacy": {
+    "title": "Privacy",
+    "intro": "This page says in plain words which data sharexp keeps about you, why, for how long, and how you can take it with you or delete it.",
+    "stored": {
+      "heading": "What we store",
+      "email": "Your email address, which is your account. Other members of your groups see it.",
+      "groups": "The groups you create or join: name, home currency, members, when each member joined, and the invite link.",
+      "expenses": "Expenses: description, amount and currency as entered, date, who paid, who shares it and how it was split.",
+      "payments": "Payments between members: who paid whom, amount, date and an optional note.",
+      "activity": "Activity entries: who added, changed or deleted an expense or payment, and who joined, left or was removed from a group or revoked an invite.",
+      "sessions": "Sessions: one per browser you are signed in on. Your browser keeps a cookie with a random key; we store only a hash of it.",
+      "tokens": "Sign-in links: a hash of each link we mail you, the address it went to and when it expires.",
+      "requests": "A log of sign-in requests with the email address and the IP address they came from, to limit how many links can be requested.",
+      "rates": "Exchange rates of the European Central Bank, cached by day. They contain no personal data.",
+      "preferences": "Your language is kept in a cookie and your light or dark theme in your browser's storage. Neither is sent to anyone else."
+    },
+    "why": {
+      "heading": "Why we store it",
+      "body": "We keep your email to send you sign-in links and to show your group who you are. Groups, expenses, payments and activity are the service itself: they are what balances and settling up are computed from. Sessions keep you signed in. Sign-in links and the request log protect accounts from links being requested in bulk. We do not use your data for advertising, sell it or share it with anyone outside your groups."
+    },
+    "retention": {
+      "heading": "How long we keep it",
+      "groups": "Groups, expenses, payments and activity are kept as long as the app runs; nothing deletes them automatically. They stay when you leave a group, because the other members' balances depend on them.",
+      "sessions": "A session lasts 30 days or until you sign out. Expired sessions are deleted when you sign in again.",
+      "tokens": "A sign-in link works once and for 15 minutes. It is deleted a day after it expires, the next time anyone requests a link.",
+      "requests": "Entries in the sign-in request log, including the IP address, are deleted after 15 minutes, the next time anyone requests a link.",
+      "rates": "Cached exchange rates are kept, so a stored conversion never changes."
+    },
+    "export": {
+      "heading": "Export your data",
+      "account": "Signed in, open your account page at /account and choose \"Export my data\". You get a JSON file with your account, your current and former groups, the expenses you paid or share, the payments you made or received and the activity you caused. Other people appear in it only by a user id, never by email.",
+      "csv": "Each group page also offers a CSV file of the group's expenses and payments for its members."
+    },
+    "delete": {
+      "heading": "Delete your account",
+      "how": "Signed in, open your account page at /account and choose \"Delete my account\". Deletion is refused while you owe or are owed money in any group, current or former: settle up first.",
+      "what": "Deleting signs you out everywhere, deletes your sessions, sign-in links and sign-in request log entries, removes your email address and ends your memberships. Expenses, payments and activity you were part of stay, so the other members' balances do not change; you are shown there as \"Deleted member\". If you created a group, the member who joined it earliest after you becomes its creator.",
+      "final": "Deletion cannot be undone. Signing in again with the same address creates a new, empty account."
+    },
+    "mail": {
+      "heading": "Mail",
+      "body": "We send mail only for sign-in links. In development, every mail goes to a local mail catcher on the developer's machine and never reaches a real inbox. A deployment sends mail through the mail server its operator sets up."
+    },
+    "rates": {
+      "heading": "Exchange rates",
+      "body": "Exchange rates come from the European Central Bank's published reference rates. The app downloads the ECB's rate file; nothing about you or your expenses is sent with that request."
+    }
   }
 }

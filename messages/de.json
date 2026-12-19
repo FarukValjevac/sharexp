@@ -31,6 +31,7 @@
     "creator": "Ersteller",
     "you": "du",
     "allGroups": "Alle Gruppen",
+    "exportCsv": "Als CSV exportieren",
     "expenses": {
       "title": "Ausgaben",
       "add": "Ausgabe hinzufügen",
@@ -40,7 +41,8 @@
       "editLabel": "{description} bearbeiten",
       "delete": "Löschen",
       "deleteLabel": "{description} löschen",
-      "rateOf": "Kurs vom {date}"
+      "rateOf": "Kurs vom {date}",
+      "search": "Ausgaben durchsuchen"
     },
     "payments": {
       "title": "Zahlungen",
@@ -74,7 +76,9 @@
       "title": "Aktivität",
       "none": "Noch ist nichts passiert.",
       "entry": "{email} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}",
-      "payment": "{email} hat eine Zahlung {kind, select, added {erfasst} edited {bearbeitet} other {gelöscht}}: {from} hat {to} {amount} gezahlt"
+      "payment": "{email} hat eine Zahlung {kind, select, added {erfasst} edited {bearbeitet} other {gelöscht}}: {from} hat {to} {amount} gezahlt",
+      "membership": "{kind, select, joined {{email} ist der Gruppe beigetreten} left {{email} hat die Gruppe verlassen} removed {{email} hat {subject} aus der Gruppe entfernt} other {{email} hat den Einladungslink widerrufen}}",
+      "all": "Alle Aktivitäten"
     },
     "invite": {
       "title": "Leute einladen",
@@ -95,6 +99,57 @@
       "refused": {
         "creator": "Du hast diese Gruppe angelegt und kannst sie deshalb nicht verlassen.",
         "balance": "{direction, select, owe {Du schuldest {amount}} other {Du bekommst noch {amount}}}. Du kannst die Gruppe verlassen, sobald dein Saldo null ist."
+      }
+    }
+  },
+  "Activity": {
+    "title": "Aktivität",
+    "back": "Zurück zur Gruppe",
+    "latest": "Neueste Einträge",
+    "olderEntries": "Ältere Einträge",
+    "none": "Noch ist nichts passiert.",
+    "noOlder": "Keine älteren Einträge.",
+    "pages": "Seiten der Aktivität",
+    "newest": "Neueste",
+    "older": "Ältere"
+  },
+  "ExpenseSearch": {
+    "title": "Ausgaben durchsuchen",
+    "back": "Zurück zur Gruppe",
+    "q": "Beschreibung enthält",
+    "payer": "Bezahlt von",
+    "participant": "Geteilt von",
+    "anyone": "Alle",
+    "former": "{email} (ehemaliges Mitglied)",
+    "from": "Datum von",
+    "to": "Datum bis",
+    "currency": "Eingegeben in Währung",
+    "anyCurrency": "Alle Währungen",
+    "submit": "Suchen",
+    "clear": "Filter zurücksetzen",
+    "results": "Ergebnisse",
+    "count": "{count, plural, =0 {Keine Ausgabe passt zu diesen Filtern.} one {# Ausgabe passt.} other {# Ausgaben passen.}}",
+    "countAll": "{count, plural, =0 {Noch keine Ausgaben.} one {# Ausgabe.} other {# Ausgaben.}}",
+    "error": {
+      "q": {
+        "tooLong": "Der Suchtext darf höchstens 100 Zeichen lang sein, daher wurde er nicht berücksichtigt.",
+        "controlCharacters": "Der Suchtext darf keine Zeilenumbrüche, Tabulatoren oder anderen Steuerzeichen enthalten, daher wurde er nicht berücksichtigt."
+      },
+      "payer": {
+        "invalid": "Diese Person gehört nicht zu dieser Gruppe, daher wurde der Filter nicht berücksichtigt."
+      },
+      "participant": {
+        "invalid": "Diese Person gehört nicht zu dieser Gruppe, daher wurde der Filter nicht berücksichtigt."
+      },
+      "from": {
+        "invalid": "Das ist kein gültiges Datum, daher wurde es nicht berücksichtigt."
+      },
+      "to": {
+        "invalid": "Das ist kein gültiges Datum, daher wurde es nicht berücksichtigt.",
+        "beforeFrom": "Das Enddatum liegt vor dem Startdatum, daher wurden beide Daten nicht berücksichtigt."
+      },
+      "currency": {
+        "invalid": "Das ist kein Währungscode, daher wurde der Filter nicht berücksichtigt."
       }
     }
   },
@@ -260,7 +315,34 @@
   },
   "Header": {
     "signedInAs": "Angemeldet als",
+    "account": "Konto",
     "signOut": "Abmelden"
+  },
+  "Account": {
+    "title": "Dein Konto",
+    "email": "Angemeldet mit",
+    "export": {
+      "heading": "Meine Daten exportieren",
+      "body": "Lade eine JSON-Datei mit deinem Konto, deinen aktuellen und früheren Gruppen, den Ausgaben, die du bezahlt hast oder mitträgst, den Zahlungen, die du geleistet oder erhalten hast, und der Aktivität, die du ausgelöst hast. Andere Personen erscheinen darin nur mit einer Benutzer-ID, nie mit E-Mail-Adresse.",
+      "button": "Meine Daten exportieren"
+    },
+    "delete": {
+      "heading": "Mein Konto löschen",
+      "body": "Entfernt deine E-Mail-Adresse, meldet dich überall ab und beendet deine Mitgliedschaften. Ausgaben und Zahlungen, an denen du beteiligt warst, bleiben und zeigen dich als „Gelöschtes Mitglied“.",
+      "button": "Mein Konto löschen"
+    }
+  },
+  "DeleteAccount": {
+    "title": "Dein Konto löschen?",
+    "body": "Das lässt sich nicht rückgängig machen. Deine E-Mail-Adresse, Sitzungen und Anmeldelinks werden gelöscht und deine Mitgliedschaften enden. Ausgaben, Zahlungen und Aktivität, an denen du beteiligt warst, bleiben, damit sich die Salden der anderen nicht ändern; dort steht dann „Gelöschtes Mitglied“. Wenn du eine Gruppe angelegt hast, wird das Mitglied, das ihr nach dir am frühesten beigetreten ist, ihr neuer Ersteller.",
+    "confirm": "Mein Konto löschen",
+    "cancel": "Abbrechen",
+    "refusedTitle": "Du kannst dein Konto noch nicht löschen",
+    "refusedBody": "Gleiche zuerst aus: In diesen Gruppen ist dein Saldo nicht null.",
+    "refusedLine": "{group}: {direction, select, owe {du schuldest {amount}} other {du bekommst {amount}}}"
+  },
+  "Users": {
+    "deletedMember": "Gelöschtes Mitglied"
   },
   "SignIn": {
     "title": "Anmelden",
@@ -268,7 +350,8 @@
     "emailLabel": "E-Mail",
     "submit": "Anmeldelink senden",
     "errorInvalid": "Gib eine gültige E-Mail-Adresse ein.",
-    "errorLimited": "Es wurden zu viele Anmeldelinks angefordert. Versuche es später noch einmal."
+    "errorLimited": "Es wurden zu viele Anmeldelinks angefordert. Versuche es später noch einmal.",
+    "privacyLink": "Wie sharexp mit deinen Daten umgeht"
   },
   "CheckEmail": {
     "title": "Schau in dein Postfach",
@@ -297,5 +380,56 @@
   },
   "ThemeToggle": {
     "label": "Dunkelmodus"
+  },
+  "Footer": {
+    "privacy": "Datenschutz"
+  },
+  "Privacy": {
+    "title": "Datenschutz",
+    "intro": "Diese Seite sagt in einfachen Worten, welche Daten sharexp über dich speichert, warum, wie lange und wie du sie mitnehmen oder löschen kannst.",
+    "stored": {
+      "heading": "Was wir speichern",
+      "email": "Deine E-Mail-Adresse, sie ist dein Konto. Die anderen Mitglieder deiner Gruppen sehen sie.",
+      "groups": "Die Gruppen, die du anlegst oder denen du beitrittst: Name, Hauptwährung, Mitglieder, wann jedes Mitglied beigetreten ist, und der Einladungslink.",
+      "expenses": "Ausgaben: Beschreibung, Betrag und Währung wie eingegeben, Datum, wer bezahlt hat, wer sie teilt und wie sie aufgeteilt wurde.",
+      "payments": "Zahlungen zwischen Mitgliedern: wer wem gezahlt hat, Betrag, Datum und eine optionale Notiz.",
+      "activity": "Aktivitätseinträge: wer eine Ausgabe oder Zahlung hinzugefügt, geändert oder gelöscht hat und wer einer Gruppe beigetreten ist, sie verlassen hat, entfernt wurde oder einen Einladungslink widerrufen hat.",
+      "sessions": "Sitzungen: eine pro Browser, in dem du angemeldet bist. Dein Browser hält ein Cookie mit einem zufälligen Schlüssel; wir speichern nur einen Hash davon.",
+      "tokens": "Anmeldelinks: ein Hash jedes Links, den wir dir schicken, die Adresse, an die er ging, und wann er abläuft.",
+      "requests": "Ein Protokoll der Anmeldeanfragen mit der E-Mail-Adresse und der IP-Adresse, von der sie kamen, um zu begrenzen, wie viele Links angefordert werden können.",
+      "rates": "Wechselkurse der Europäischen Zentralbank, tageweise zwischengespeichert. Sie enthalten keine personenbezogenen Daten.",
+      "preferences": "Deine Sprache steht in einem Cookie, dein helles oder dunkles Design im Speicher deines Browsers. Beides wird an niemanden sonst geschickt."
+    },
+    "why": {
+      "heading": "Warum wir es speichern",
+      "body": "Deine E-Mail-Adresse brauchen wir, um dir Anmeldelinks zu schicken und deiner Gruppe zu zeigen, wer du bist. Gruppen, Ausgaben, Zahlungen und Aktivität sind der Dienst selbst: Aus ihnen werden Salden und das Ausgleichen berechnet. Sitzungen halten dich angemeldet. Anmeldelinks und das Anfrageprotokoll schützen Konten davor, dass Links massenhaft angefordert werden. Wir nutzen deine Daten nicht für Werbung, verkaufen sie nicht und geben sie niemandem außerhalb deiner Gruppen."
+    },
+    "retention": {
+      "heading": "Wie lange wir es aufbewahren",
+      "groups": "Gruppen, Ausgaben, Zahlungen und Aktivität bleiben, solange die App läuft; nichts löscht sie automatisch. Sie bleiben auch, wenn du eine Gruppe verlässt, weil die Salden der anderen Mitglieder von ihnen abhängen.",
+      "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
+      "tokens": "Ein Anmeldelink funktioniert einmal und 15 Minuten lang. Er wird einen Tag nach Ablauf gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
+      "requests": "Einträge im Anfrageprotokoll, samt IP-Adresse, werden nach 15 Minuten gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
+      "rates": "Zwischengespeicherte Wechselkurse bleiben, damit sich eine gespeicherte Umrechnung nie ändert."
+    },
+    "export": {
+      "heading": "Deine Daten exportieren",
+      "account": "Öffne angemeldet deine Kontoseite unter /account und wähle „Meine Daten exportieren“. Du bekommst eine JSON-Datei mit deinem Konto, deinen aktuellen und früheren Gruppen, den Ausgaben, die du bezahlt hast oder mitträgst, den Zahlungen, die du geleistet oder erhalten hast, und der Aktivität, die du ausgelöst hast. Andere Personen erscheinen darin nur mit einer Benutzer-ID, nie mit E-Mail-Adresse.",
+      "csv": "Jede Gruppenseite bietet ihren Mitgliedern außerdem eine CSV-Datei mit den Ausgaben und Zahlungen der Gruppe."
+    },
+    "delete": {
+      "heading": "Dein Konto löschen",
+      "how": "Öffne angemeldet deine Kontoseite unter /account und wähle „Mein Konto löschen“. Das Löschen wird abgelehnt, solange du in einer Gruppe, aktuell oder früher, Geld schuldest oder bekommst: Gleiche zuerst aus.",
+      "what": "Beim Löschen wirst du überall abgemeldet, deine Sitzungen, Anmeldelinks und Einträge im Anfrageprotokoll werden gelöscht, deine E-Mail-Adresse wird entfernt und deine Mitgliedschaften enden. Ausgaben, Zahlungen und Aktivität, an denen du beteiligt warst, bleiben, damit sich die Salden der anderen nicht ändern; dort steht dann „Gelöschtes Mitglied“. Wenn du eine Gruppe angelegt hast, wird das Mitglied, das ihr nach dir am frühesten beigetreten ist, ihr neuer Ersteller.",
+      "final": "Das Löschen lässt sich nicht rückgängig machen. Wer sich danach mit derselben Adresse anmeldet, bekommt ein neues, leeres Konto."
+    },
+    "mail": {
+      "heading": "E-Mail",
+      "body": "Wir verschicken E-Mails nur für Anmeldelinks. In der Entwicklung landet jede E-Mail in einem lokalen Mail-Catcher auf dem Rechner der Entwickler und erreicht nie ein echtes Postfach. Eine Installation verschickt E-Mails über den Mailserver, den ihr Betreiber einrichtet."
+    },
+    "rates": {
+      "heading": "Wechselkurse",
+      "body": "Wechselkurse stammen aus den veröffentlichten Referenzkursen der Europäischen Zentralbank. Die App lädt die Kursdatei der EZB herunter; dabei wird nichts über dich oder deine Ausgaben mitgeschickt."
+    }
   }
 }

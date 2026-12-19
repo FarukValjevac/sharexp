@@ -19,15 +19,23 @@ import { MAX_AMOUNT_MINOR } from "@/lib/money";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-/** A person who signed in at least once. The email is stored lowercased and trimmed. */
+/**
+ * A person who signed in at least once. The email is stored lowercased and trimmed. A deleted
+ * account keeps its row (expenses and payments refer to it) with the email removed and
+ * `deleted_at` set; it is shown as "Deleted member".
+ */
 export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    email: text("email").notNull().unique(),
+    email: text("email").unique(),
     createdAt: createdAt(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (t) => [check("users_email_lowercase", sql`${t.email} = lower(${t.email})`)],
+  (t) => [
+    check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
+    check("users_deleted_without_email", sql`(${t.deletedAt} is null) = (${t.email} is not null)`),
+  ],
 );
 
 /** A sign-in link sent by mail. Only the SHA-256 hash of the token is stored; a token works once. */
@@ -334,6 +342,39 @@ export const paymentActivity = pgTable(
     check("payment_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
     index("payment_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
     index("payment_activity_payment_id_idx").on(t.paymentId),
+  ],
+);
+
+/** What a membership activity entry records. */
+export const membershipActivityKinds = ["joined", "left", "removed", "invite_revoked"] as const;
+export type MembershipActivityKind = (typeof membershipActivityKinds)[number];
+
+/**
+ * Who joined, left or was removed from a group, and who revoked its invite link, written in the same
+ * transaction as the change. `actor_id` did it; `subject_id` is the removed member (null otherwise).
+ * Entries before this table existed were backfilled as `joined` at each member's `joined_at`.
+ */
+export const membershipActivity = pgTable(
+  "membership_activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: membershipActivityKinds }).notNull(),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id),
+    subjectId: uuid("subject_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("membership_activity_kind", sql`${t.kind} in (${inList(membershipActivityKinds)})`),
+    check(
+      "membership_activity_subject",
+      sql`(${t.kind} = 'removed') = (${t.subjectId} is not null)`,
+    ),
+    index("membership_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
   ],
 );
 

@@ -2,10 +2,11 @@
 import { z } from "zod";
 import type { BalanceLine } from "@/lib/expenses/balance-lines";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
+import type { UserEmail } from "@/lib/users/display";
 import { suggestTransfers } from "./transfers";
 
 /** Someone named in a suggestion; `isMember: false` marks a former member. */
-export type SuggestionPerson = { userId: string; email: string; isMember: boolean };
+export type SuggestionPerson = { userId: string; email: UserEmail; isMember: boolean };
 
 /** One suggested transfer with both people, in the engine's order. */
 export type Suggestion = { from: SuggestionPerson; to: SuggestionPerson; amountMinor: number };

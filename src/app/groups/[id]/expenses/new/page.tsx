@@ -7,6 +7,7 @@ import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { pageTitle } from "@/lib/site";
+import { getUserLabel } from "@/lib/users/display-server";
 import { ExpenseForm } from "../expense-form";
 
 type Props = { params: Promise<{ id: string }> };
@@ -19,10 +20,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function NewExpensePage({ params }: Props) {
   const access = await requireMembership((await params).id);
   const { group, user } = access;
-  const [t, locale, members] = await Promise.all([
+  const [t, locale, members, label] = await Promise.all([
     getTranslations("NewExpense"),
     getLocale(),
     listMembers(access),
+    getUserLabel(),
   ]);
   const ids = members.map((member) => member.userId);
 
@@ -38,7 +40,7 @@ export default async function NewExpensePage({ params }: Props) {
           code,
           label: currencyLabel(code, locale),
         }))}
-        members={members.map(({ userId, email }) => ({ userId, email }))}
+        members={members.map(({ userId, email }) => ({ userId, label: label(email) }))}
         initial={{
           description: "",
           amount: "",

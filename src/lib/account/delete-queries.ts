@@ -1,0 +1,108 @@
+import "server-only";
+
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { db, type DbExecutor } from "@/db/client";
+import {
+  groupMembers,
+  groups,
+  loginRequests,
+  loginTokens,
+  membershipActivity,
+  sessions,
+  users,
+} from "@/db/schema";
+import { groupBalanceMap } from "@/lib/expenses/balance-queries";
+import { membershipEndedEntry } from "@/lib/groups/membership-activity";
+import { SETTLE_LOCK } from "@/lib/settle/queries";
+import { canDeleteAccount, type DeletionDecision, type GroupBalance, nextCreator } from "./delete";
+
+/**
+ * The user's balance in every group they are or were part of, by group name. Every past member
+ * has a `joined` row in `membership_activity`, so current and former groups are both found there.
+ */
+export async function accountGroupBalances(
+  userId: string,
+  executor: DbExecutor = db,
+): Promise<GroupBalance[]> {
+  const rows = await executor
+    .selectDistinct({ groupId: groups.id, name: groups.name, currency: groups.currency })
+    .from(groups)
+    .leftJoin(groupMembers, eq(groupMembers.groupId, groups.id))
+    .leftJoin(membershipActivity, eq(membershipActivity.groupId, groups.id))
+    .where(
+      or(
+        eq(groupMembers.userId, userId),
+        eq(membershipActivity.actorId, userId),
+        eq(membershipActivity.subjectId, userId),
+      ),
+    )
+    .orderBy(asc(groups.name), asc(groups.id));
+  return Promise.all(
+    rows.map(async (row) => ({
+      ...row,
+      balanceMinor:
+        (await groupBalanceMap({ group: { id: row.groupId } }, executor)).get(userId) ?? 0,
+    })),
+  );
+}
+
+/**
+ * Deletes the account of `userId`, or refuses while a balance is not zero (`canDeleteAccount`).
+ * In one transaction, under the settle-up lock of each group so no transfer is marked meanwhile:
+ * hands each group the user created to its earliest remaining member (`nextCreator`), ends the
+ * user's memberships (recorded as leaving), deletes their sessions, sign-in links and sign-in
+ * requests, and removes the email (`deleted_at` set). Expenses, shares, payments and activity
+ * stay, so no one else's balance changes.
+ */
+export async function deleteAccount(userId: string): Promise<DeletionDecision> {
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ email: users.email })
+      .from(users)
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+      .for("update");
+    if (!user?.email) return { allowed: true };
+
+    const groupIds = (await accountGroupBalances(userId, tx)).map((g) => g.groupId).sort();
+    for (const groupId of groupIds) {
+      await tx.execute(sql`select pg_advisory_xact_lock(${SETTLE_LOCK}, hashtext(${groupId}))`);
+    }
+    const decision = canDeleteAccount(await accountGroupBalances(userId, tx));
+    if (!decision.allowed) return decision;
+
+    const memberships = await tx
+      .select({ groupId: groupMembers.groupId })
+      .from(groupMembers)
+      .where(eq(groupMembers.userId, userId));
+    const created = await tx
+      .select({ id: groups.id })
+      .from(groups)
+      .where(eq(groups.createdBy, userId))
+      .for("update");
+    for (const { id } of created) {
+      const members = await tx
+        .select({ userId: groupMembers.userId, joinedAt: groupMembers.joinedAt })
+        .from(groupMembers)
+        .where(eq(groupMembers.groupId, id));
+      const successor = nextCreator(members, userId);
+      if (successor) await tx.update(groups).set({ createdBy: successor }).where(eq(groups.id, id));
+    }
+    if (memberships.length > 0) {
+      await tx.delete(groupMembers).where(eq(groupMembers.userId, userId));
+      await tx
+        .insert(membershipActivity)
+        .values(
+          memberships.map(({ groupId }) => ({ groupId, ...membershipEndedEntry(userId, userId) })),
+        );
+    }
+
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    await tx.delete(loginTokens).where(eq(loginTokens.email, user.email));
+    await tx.delete(loginRequests).where(eq(loginRequests.email, user.email));
+    await tx
+      .update(users)
+      .set({ email: null, deletedAt: sql`now()` })
+      .where(eq(users.id, userId));
+    return { allowed: true };
+  });
+}
