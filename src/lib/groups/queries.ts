@@ -21,14 +21,17 @@ export async function listGroupsFor(userId: string): Promise<GroupSummary[]> {
 
 export type GroupMember = { userId: string; email: string; isCreator: boolean };
 
-/** Members of a group the caller passed `requireMembership` for, in the order they joined. */
+/**
+ * Members of a group the caller passed `requireMembership` for, in the order they joined (then by
+ * user id). This is the participant order splits hand out leftover cents in.
+ */
 export async function listMembers({ group }: GroupAccess): Promise<GroupMember[]> {
   const rows = await db
     .select({ userId: users.id, email: users.email })
     .from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId))
     .where(eq(groupMembers.groupId, group.id))
-    .orderBy(asc(groupMembers.joinedAt), asc(users.email));
+    .orderBy(asc(groupMembers.joinedAt), asc(users.id));
   return rows.map((row) => ({ ...row, isCreator: row.userId === group.createdBy }));
 }
 

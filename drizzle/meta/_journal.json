@@ -29,6 +29,13 @@
       "when": 1797688443262,
       "tag": "0003_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797700621088,
+      "tag": "0004_expenses",
+      "breakpoints": true
     }
   ]
 }

@@ -1,30 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, signIn, test, uniqueEmail } from "./auth";
-import { createGroup, inviteLink } from "./groups";
+import { createGroup, inviteLink, joinedMember } from "./groups";
 
 const members = (page: Page) => page.getByRole("region", { name: "Members" }).getByRole("listitem");
 const notFoundHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Page not found" });
-
-/** Signs a second user in, in a browser with its own cookies, and joins them to the group. */
-async function joinedMember(
-  browser: Browser,
-  extraHTTPHeaders: Record<string, string> | undefined,
-  link: string,
-  name: string,
-) {
-  const context = await browser.newContext({ extraHTTPHeaders });
-  const page = await context.newPage();
-  const email = uniqueEmail();
-  await signIn(page, email);
-  await page.goto(link);
-  await page.getByRole("button", { name: `Join ${name}` }).click();
-  // Exact: the invite page's heading "Invitation to <name>" must not count as the group page.
-  await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
-  return { context, page, email };
-}
 
 /** A group created by a freshly signed-in user on `page`. */
 async function newGroup(page: Page) {

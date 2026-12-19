@@ -9,12 +9,32 @@ const creator: Leaver = { group: { id: groupId }, user: { id: creatorId }, role:
 const member: Leaver = { group: { id: groupId }, user: { id: memberId }, role: "member" };
 
 describe("canLeaveGroup", () => {
-  it("lets a member who is not the creator leave", async () => {
-    await expect(canLeaveGroup(member)).resolves.toEqual({ allowed: true });
+  it("lets a settled member who is not the creator leave", () => {
+    expect(canLeaveGroup(member, 0)).toEqual({ allowed: true });
   });
 
-  it("refuses the creator", async () => {
-    await expect(canLeaveGroup(creator)).resolves.toEqual({ allowed: false, reason: "creator" });
+  it("refuses the creator, even when settled", () => {
+    expect(canLeaveGroup(creator, 0)).toEqual({ allowed: false, reason: "creator" });
+  });
+
+  it("refuses the creator for being the creator first, even with a balance", () => {
+    expect(canLeaveGroup(creator, -1000)).toEqual({ allowed: false, reason: "creator" });
+  });
+
+  it("refuses a member who owes money, with the balance", () => {
+    expect(canLeaveGroup(member, -1000)).toEqual({
+      allowed: false,
+      reason: "balance",
+      balanceMinor: -1000,
+    });
+  });
+
+  it("refuses a member who is owed money, even one cent", () => {
+    expect(canLeaveGroup(member, 1)).toEqual({
+      allowed: false,
+      reason: "balance",
+      balanceMinor: 1,
+    });
   });
 });
 

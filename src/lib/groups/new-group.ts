@@ -4,7 +4,7 @@ import { isCurrencyCode } from "@/lib/currencies";
 export const GROUP_NAME_MAX = 80;
 
 // C0 control characters (including NUL, tab and newline) and DEL. Postgres text cannot hold NUL.
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+export const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 
 /**
  * A group name: trimmed, 1 to 80 characters (code points, as the database counts them), without

@@ -40,11 +40,20 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - `src/lib/groups/`: groups and membership; `requireMembership(groupId)` in `membership.ts` gates every group
   page and action (404 for non-members). Pages under `src/app/groups/`. `src/lib/currencies.ts`: ISO 4217 list.
   Invite links: `src/lib/groups/invites.ts` (pure) and `invite-queries.ts`; page `src/app/invite/[token]/`.
-  Leaving and removal: `src/lib/groups/leave.ts` (`canLeaveGroup`, the one place for leave rules) and the
-  confirm pages `src/app/groups/[id]/leave/` and `src/app/groups/[id]/members/[userId]/remove/`.
+  Leaving and removal: `src/lib/groups/leave.ts` (`canLeaveGroup`, the one place for leave rules: never the
+  creator, never with a balance other than zero) and the confirm pages `src/app/groups/[id]/leave/` and
+  `src/app/groups/[id]/members/[userId]/remove/`.
+- `src/lib/money.ts`: amount and percent parsing to integer minor units, `formatMoney`. `src/lib/expenses/`:
+  `splitExpense` (`split.ts`, the leftover-cent rule), `computeBalances` (`balances.ts`) and `balanceLines`
+  (`balance-lines.ts`), pure and unit-tested; storage shapes in `records.ts`; server queries in `queries.ts`
+  (expenses, shares, activity) and `balance-queries.ts` (`groupBalances`, `myBalance`; balances are computed
+  on read, never stored); the expense form check `expense-form.ts` (pure) and the `createExpense`,
+  `updateExpense` and `deleteExpense` actions (`actions.ts`). Pages under `src/app/groups/[id]/expenses/`
+  (`new/`, `[expenseId]/edit/`, `[expenseId]/delete/`; shared form component `expense-form.tsx`).
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher (`latestLinkFor`, `deleteMessagesFor`);
   `e2e/auth.ts` has the `test` to import in specs that sign in and `signIn(page, email)`; `e2e/groups.ts` has
-  `createGroup` and `inviteLink`.
+  `createGroup`, `inviteLink`, `joinedMember`, `removeMember` and `addExpense`. Expenses and the activity feed
+  in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`.
 - `scripts/`: `tsx` scripts (`seed.ts`).
 - `.github/workflows/ci.yml`: CI, started by hand only (push and pull request triggers are paused).
 - `.claude/`: Claude Code configuration; `.claude/skills` links to `skills/`. Prettier skips it.

@@ -31,6 +31,28 @@
     "creator": "Creator",
     "you": "you",
     "allGroups": "All groups",
+    "expenses": {
+      "title": "Expenses",
+      "add": "Add expense",
+      "none": "No expenses yet.",
+      "paidBy": "Paid by {email}",
+      "edit": "Edit",
+      "editLabel": "Edit {description}",
+      "delete": "Delete",
+      "deleteLabel": "Delete {description}"
+    },
+    "balances": {
+      "title": "Balances",
+      "owes": "owes {amount}",
+      "owed": "is owed {amount}",
+      "settled": "settled",
+      "former": "former member"
+    },
+    "activity": {
+      "title": "Activity",
+      "none": "Nothing has happened yet.",
+      "entry": "{email} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})"
+    },
     "invite": {
       "title": "Invite people",
       "intro": "Anyone with this link can join the group after signing in.",
@@ -48,7 +70,74 @@
       "title": "Leave the group",
       "action": "Leave group",
       "refused": {
-        "creator": "You created this group, so you cannot leave it."
+        "creator": "You created this group, so you cannot leave it.",
+        "balance": "{direction, select, owe {You owe {amount}} other {You are owed {amount}}}. You can leave once your balance is zero."
+      }
+    }
+  },
+  "NewExpense": {
+    "title": "Add expense",
+    "submit": "Add expense"
+  },
+  "EditExpense": {
+    "title": "Edit {description}",
+    "submit": "Save changes"
+  },
+  "DeleteExpense": {
+    "title": "Delete {description}?",
+    "body": "The expense of {amount} paid by {email} is removed and no longer counts for anyone. The activity list keeps a note of it.",
+    "confirm": "Delete expense",
+    "cancel": "Back to the group"
+  },
+  "ExpenseForm": {
+    "description": "Description",
+    "amount": "Amount ({currency})",
+    "date": "Date",
+    "paidBy": "Paid by",
+    "mode": {
+      "legend": "Split",
+      "even": "Evenly",
+      "shares": "By shares",
+      "exact": "By exact amounts",
+      "percent": "By percentage"
+    },
+    "participants": "Shared by",
+    "participantsHint": "Only the people checked share the expense. Each person's value is needed for the chosen split.",
+    "value": {
+      "shares": "Shares",
+      "percent": "Percent",
+      "exact": "Amount ({currency})"
+    },
+    "valueFor": "for {email}",
+    "cancel": "Cancel",
+    "error": {
+      "description": {
+        "required": "Enter a description.",
+        "tooLong": "The description can be at most 100 characters long.",
+        "controlCharacters": "The description cannot contain line breaks, tabs or other control characters."
+      },
+      "amount": {
+        "invalid": "Enter an amount, e.g. 12.50.",
+        "too_many_decimals": "Use at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
+        "not_positive": "Enter an amount above 0.",
+        "too_large": "The amount is too large."
+      },
+      "date": "Enter a date between 2000 and 2099.",
+      "paidBy": "Choose a member of the group.",
+      "mode": "Choose how to split the expense.",
+      "participants": {
+        "none": "Choose at least one person to share the expense.",
+        "invalid": "Choose only members of the group."
+      },
+      "value": {
+        "shares": "Enter a whole number from 1 to 1000.",
+        "percent": "Enter a percentage above 0 and up to 100, with at most two decimals.",
+        "exact": "Enter an amount of 0 or more, with at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}."
+      },
+      "split": {
+        "percent_sum": "The percentages add up to {total}%, not 100%.",
+        "exact_short": "The amounts add up to {difference} less than the total.",
+        "exact_over": "The amounts add up to {difference} more than the total."
       }
     }
   },
@@ -59,7 +148,8 @@
     "cancel": "Back to the group",
     "refusedTitle": "You cannot leave {group}",
     "refused": {
-      "creator": "You created this group, so you cannot leave it."
+      "creator": "You created this group, so you cannot leave it.",
+      "balance": "{direction, select, owe {You owe {amount}} other {You are owed {amount}}}. You can leave once your balance is zero."
     }
   },
   "RemoveMember": {

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { currencyLabel } from "@/lib/currencies";
+import { groupBalances } from "@/lib/expenses/balance-queries";
+import { listActivity, listExpenses } from "@/lib/expenses/queries";
 import { revokeInviteLink } from "@/lib/groups/actions";
 import { getInviteToken } from "@/lib/groups/invite-queries";
 import { canRevokeInvite, invitePath } from "@/lib/groups/invites";
@@ -11,6 +13,7 @@ import { canLeaveGroup, canRemoveMember } from "@/lib/groups/leave";
 import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { appUrl } from "@/lib/mail-config";
+import { formatMoney } from "@/lib/money";
 import { pageTitle } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -29,14 +32,30 @@ function inviteUrl(token: string): string {
 export default async function GroupPage({ params }: Props) {
   const access = await requireMembership((await params).id);
   const { group, user } = access;
-  const [t, locale, members, inviteToken, leave] = await Promise.all([
+  const members = await listMembers(access);
+  const [t, locale, inviteToken, balances, expenses, activity] = await Promise.all([
     getTranslations("Group"),
     getLocale(),
-    listMembers(access),
     getInviteToken(access),
-    canLeaveGroup(access),
+    groupBalances(access, members),
+    listExpenses(access),
+    listActivity(access, 20),
   ]);
+  const mine = balances.find((line) => line.userId === user.id)?.balanceMinor ?? 0;
+  const leave = canLeaveGroup(access, mine);
   const currency = currencyLabel(group.currency, locale);
+  const money = (amountMinor: number) => formatMoney(amountMinor, group.currency, locale);
+  // `spent_on` is a calendar date: format it in UTC so no time zone shifts the day.
+  const spentOn = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  // The server's time zone, named, until users can pick their own.
+  const happenedAt = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
   const inviteLink = inviteUrl(inviteToken);
 
   return (
@@ -49,6 +68,111 @@ export default async function GroupPage({ params }: Props) {
       </Link>
       <h1 className="text-3xl font-semibold tracking-tight break-words">{group.name}</h1>
       <p className="text-muted-foreground">{t("currency", { currency })}</p>
+
+      <section aria-labelledby="expenses" className="flex w-full flex-col items-start gap-2">
+        <h2 id="expenses" className="text-xl font-semibold">
+          {t("expenses.title")}
+        </h2>
+        <Button asChild>
+          <Link href={`/groups/${group.id}/expenses/new`}>{t("expenses.add")}</Link>
+        </Button>
+        {expenses.length === 0 ? (
+          <p className="text-muted-foreground">{t("expenses.none")}</p>
+        ) : (
+          <ul className="flex w-full flex-col divide-y">
+            {expenses.map((expense) => (
+              <li key={expense.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+                <span className="font-medium break-words">{expense.description}</span>
+                <span className="tabular-nums">
+                  {formatMoney(expense.amountMinor, expense.currency, locale)}
+                </span>
+                <span className="text-muted-foreground text-sm">
+                  {spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}
+                </span>
+                <span className="text-muted-foreground text-sm break-all">
+                  {t("expenses.paidBy", { email: expense.payerEmail })}
+                </span>
+                <span className="flex gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/groups/${group.id}/expenses/${expense.id}/edit`}
+                      aria-label={t("expenses.editLabel", { description: expense.description })}
+                    >
+                      {t("expenses.edit")}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/groups/${group.id}/expenses/${expense.id}/delete`}
+                      aria-label={t("expenses.deleteLabel", { description: expense.description })}
+                    >
+                      {t("expenses.delete")}
+                    </Link>
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="balances" className="flex w-full flex-col items-start gap-2">
+        <h2 id="balances" className="text-xl font-semibold">
+          {t("balances.title")}
+        </h2>
+        <ul className="flex w-full flex-col gap-1">
+          {balances.map((line) => (
+            <li key={line.userId} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="break-all">{line.email}</span>
+              {line.userId === user.id && (
+                <span className="text-muted-foreground text-sm">({t("you")})</span>
+              )}
+              {!line.isMember && (
+                <span className="bg-secondary text-secondary-foreground rounded-sm px-1.5 py-0.5 text-xs font-medium">
+                  {t("balances.former")}
+                </span>
+              )}
+              <span className="tabular-nums">
+                {line.balanceMinor < 0
+                  ? t("balances.owes", { amount: money(-line.balanceMinor) })
+                  : line.balanceMinor > 0
+                    ? t("balances.owed", { amount: money(line.balanceMinor) })
+                    : t("balances.settled")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="activity" className="flex w-full flex-col items-start gap-2">
+        <h2 id="activity" className="text-xl font-semibold">
+          {t("activity.title")}
+        </h2>
+        {activity.length === 0 ? (
+          <p className="text-muted-foreground">{t("activity.none")}</p>
+        ) : (
+          <ul className="flex w-full flex-col gap-1">
+            {activity.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3">
+                <span className="break-words">
+                  {t("activity.entry", {
+                    kind: entry.kind,
+                    email: entry.actorEmail,
+                    description: entry.description,
+                    amount: formatMoney(entry.amountMinor, entry.currency, locale),
+                  })}
+                </span>
+                <time
+                  dateTime={entry.createdAt.toISOString()}
+                  className="text-muted-foreground text-sm"
+                >
+                  {happenedAt.format(entry.createdAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-labelledby="members" className="flex w-full flex-col gap-2">
         <h2 id="members" className="text-xl font-semibold">
@@ -118,8 +242,15 @@ export default async function GroupPage({ params }: Props) {
           <Button asChild variant="outline">
             <Link href={`/groups/${group.id}/leave`}>{t("leave.action")}</Link>
           </Button>
+        ) : leave.reason === "balance" ? (
+          <p className="text-muted-foreground text-sm">
+            {t("leave.refused.balance", {
+              direction: leave.balanceMinor < 0 ? "owe" : "owed",
+              amount: money(Math.abs(leave.balanceMinor)),
+            })}
+          </p>
         ) : (
-          <p className="text-muted-foreground text-sm">{t(`leave.refused.${leave.reason}`)}</p>
+          <p className="text-muted-foreground text-sm">{t("leave.refused.creator")}</p>
         )}
       </section>
     </main>

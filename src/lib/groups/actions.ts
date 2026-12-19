@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { isCurrencyCode } from "@/lib/currencies";
+import { myBalance } from "@/lib/expenses/balance-queries";
 import { joinByInvite, replaceInvite } from "./invite-queries";
 import { canRevokeInvite, invitePath, isInviteTokenShaped } from "./invites";
 import { canLeaveGroup, canRemoveMember } from "./leave";
@@ -50,11 +51,11 @@ export async function revokeInviteLink(form: FormData): Promise<void> {
 
 /**
  * "Leave group" on the leave confirm page: ends the signed-in user's membership and goes home.
- * `canLeaveGroup` decides whether they may.
+ * `canLeaveGroup` decides whether they may (never the creator, never with a balance other than zero).
  */
 export async function leaveGroup(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
-  const decision = await canLeaveGroup(access);
+  const decision = canLeaveGroup(access, await myBalance(access));
   if (!decision.allowed) throw new Error("You cannot leave this group");
   await deleteMembership(access, access.user.id);
   redirect("/");

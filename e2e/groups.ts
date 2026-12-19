@@ -1,4 +1,32 @@
-import { expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { signIn, uniqueEmail } from "./auth";
+
+/** Signs a second user in, in a browser with its own cookies, and joins them to the group. */
+export async function joinedMember(
+  browser: Browser,
+  extraHTTPHeaders: Record<string, string> | undefined,
+  link: string,
+  name: string,
+) {
+  const context = await browser.newContext({ extraHTTPHeaders });
+  const page = await context.newPage();
+  const email = uniqueEmail();
+  await signIn(page, email);
+  await page.goto(link);
+  await page.getByRole("button", { name: `Join ${name}` }).click();
+  // Exact: the invite page's heading "Invitation to <name>" must not count as the group page.
+  await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
+  return { context, page, email };
+}
+
+/** Removes `email` from the group open on `page` (the creator's) through the confirm page. */
+export async function removeMember(page: Page, email: string): Promise<void> {
+  const groupUrl = page.url();
+  await page.getByRole("link", { name: `Remove ${email}` }).click();
+  await page.getByRole("button", { name: "Remove member" }).click();
+  await expect(page).toHaveURL(groupUrl);
+}
 
 /** Creates a group through the form and returns its id from the URL it lands on. */
 export async function createGroup(page: Page, name: string, currency?: string): Promise<string> {
@@ -12,6 +40,23 @@ export async function createGroup(page: Page, name: string, currency?: string): 
   const id = new URL(page.url()).pathname.split("/").at(-1);
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
   return id!;
+}
+
+/**
+ * Adds an expense through the form, starting and ending on the group page that is open. The
+ * defaults split it evenly among all members, paid by the signed-in user.
+ */
+export async function addExpense(
+  page: Page,
+  { description, amount }: { description: string; amount: string },
+): Promise<void> {
+  const groupUrl = page.url();
+  await page.getByRole("link", { name: "Add expense" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Add expense" })).toBeVisible();
+  await page.getByLabel("Description").fill(description);
+  await page.getByLabel(/^Amount \([A-Z]{3}\)$/).fill(amount);
+  await page.getByRole("button", { name: "Add expense" }).click();
+  await expect(page).toHaveURL(groupUrl);
 }
 
 /** The invite link shown on the group page that is open. */

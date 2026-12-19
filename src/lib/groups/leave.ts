@@ -1,27 +1,31 @@
 import type { GroupRole } from "./access";
 
 /** Why a member may not leave a group. */
-export type LeaveRefusal = "creator";
+export type LeaveRefusal = "creator" | "balance";
 
-export type LeaveDecision = { allowed: true } | { allowed: false; reason: LeaveRefusal };
+export type LeaveDecision =
+  | { allowed: true }
+  | { allowed: false; reason: "creator" }
+  /** `balanceMinor` is the leaver's balance: positive when they are owed, negative when they owe. */
+  | { allowed: false; reason: "balance"; balanceMinor: number };
 
 /** The member asking to leave, as `requireMembership` found them. */
 export type Leaver = { group: { id: string }; user: { id: string }; role: GroupRole };
 
 /**
  * The one place that decides whether a member may leave a group. The group page, the leave
- * confirm page and the `leaveGroup` action all ask here.
+ * confirm page and the `leaveGroup` action all ask here, with the leaver's balance in the group in
+ * minor units (`myBalance`).
  *
  * - The creator cannot leave: the group would have no one left who can revoke the link or remove
- *   members.
+ *   members. This refusal comes first.
+ * - A member whose balance is not zero cannot leave: they settle up first, so no one leaves owing
+ *   or being owed money.
  * - Everyone else may leave.
- *
- * Balances arrive later: the "settle up before leaving" rule (leaving with a balance other than
- * zero is refused) goes here, as one more refusal reason. That is why this is async and gets the
- * group and the user.
  */
-export async function canLeaveGroup({ role }: Leaver): Promise<LeaveDecision> {
+export function canLeaveGroup({ role }: Leaver, balanceMinor: number): LeaveDecision {
   if (role === "creator") return { allowed: false, reason: "creator" };
+  if (balanceMinor !== 0) return { allowed: false, reason: "balance", balanceMinor };
   return { allowed: true };
 }
 

@@ -3,7 +3,9 @@ import { sql } from "drizzle-orm";
 import {
   char,
   check,
+  date,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -11,6 +13,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { SPLIT_MODES } from "@/lib/expenses/split";
+import { MAX_AMOUNT_MINOR } from "@/lib/money";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -129,5 +133,110 @@ export const groupInvites = pgTable(
       .on(t.groupId)
       .where(sql`${t.revokedAt} is null`),
     index("group_invites_group_id_idx").on(t.groupId),
+  ],
+);
+
+// Fixed values from code joined into SQL text: safe, and needed because check constraints take no
+// bind parameters.
+const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+/**
+ * An expense of a group: who paid how much for what, on which day. Amounts are integers in minor
+ * units of `currency` (the group's home currency for now). How it is shared is in `expense_shares`;
+ * balances are computed from both on read, never stored.
+ */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    description: text("description").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    spentOn: date("spent_on", { mode: "string" }).notNull(),
+    paidBy: uuid("paid_by")
+      .notNull()
+      .references(() => users.id),
+    splitMode: text("split_mode", { enum: SPLIT_MODES }).notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("expenses_description_length", sql`char_length(${t.description}) between 1 and 100`),
+    check(
+      "expenses_amount_range",
+      sql`${t.amountMinor} between 1 and ${sql.raw(String(MAX_AMOUNT_MINOR))}`,
+    ),
+    check("expenses_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("expenses_split_mode", sql`${t.splitMode} in (${inList(SPLIT_MODES)})`),
+    check("expenses_spent_on_range", sql`${t.spentOn} between '2000-01-01' and '2099-12-31'`),
+    index("expenses_group_id_spent_on_idx").on(t.groupId, t.spentOn),
+    index("expenses_paid_by_idx").on(t.paidBy),
+  ],
+);
+
+/**
+ * One participant's part of an expense, computed when the expense is saved. `input_value` is what
+ * was entered for the split mode (shares, basis points or exact minor units; null for `even`), so
+ * the edit form can show it again.
+ */
+export const expenseShares = pgTable(
+  "expense_shares",
+  {
+    expenseId: uuid("expense_id")
+      .notNull()
+      .references(() => expenses.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    amountMinor: integer("amount_minor").notNull(),
+    inputValue: integer("input_value"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.expenseId, t.userId] }),
+    check("expense_shares_amount_non_negative", sql`${t.amountMinor} >= 0`),
+    check(
+      "expense_shares_input_value_non_negative",
+      sql`${t.inputValue} is null or ${t.inputValue} >= 0`,
+    ),
+    index("expense_shares_user_id_idx").on(t.userId),
+  ],
+);
+
+/** What an activity entry records about an expense. */
+export const expenseActivityKinds = ["added", "edited", "deleted"] as const;
+export type ExpenseActivityKind = (typeof expenseActivityKinds)[number];
+
+/**
+ * Who added, edited or deleted which expense, written in the same transaction as the change. The
+ * description, amount and currency are a snapshot, so an entry still reads well after the expense
+ * changed or was deleted (`expense_id` is then null).
+ */
+export const expenseActivity = pgTable(
+  "expense_activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text("kind", { enum: expenseActivityKinds }).notNull(),
+    expenseId: uuid("expense_id").references(() => expenses.id, { onDelete: "set null" }),
+    description: text("description").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("expense_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
+    index("expense_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
+    index("expense_activity_expense_id_idx").on(t.expenseId),
   ],
 );

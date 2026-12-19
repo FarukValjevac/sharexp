@@ -37,7 +37,7 @@ Each milestone ends with a working app that can be run locally with one command 
 
 - Add, edit and delete an expense: description, amount, currency, date, who paid, who shares it.
 - Splits: evenly, by shares (e.g. 2:1:1), by exact amounts (must add up), by percentage.
-- Rounding to the cent with the fixed leftover rule; e.g. 100.00 split three ways is 33.34 + 33.33 + 33.33.
+- Rounding to the cent with the fixed leftover rule (see Product decisions); e.g. 100.00 split three ways is 33.34 + 33.33 + 33.33.
 - The group's expense list and each member's balance.
 
 ### M3: Settling up
@@ -68,6 +68,14 @@ Decided by the owner (2026-12-19):
 
 - **Leaving with a balance:** blocked. A member whose balance is not zero sees what they owe or are owed
   and must settle up before leaving.
+- **Removing a member with a balance:** allowed. Their balance stays in the group's balances, marked as a
+  former member, until it is settled.
+- **Leftover cents:** each participant first gets their exact share rounded down to the cent. The cents
+  left over go one each to the participants with the largest remainder; equal remainders go in the order
+  members joined the group, earliest first, then by user id; people who are no longer members come after
+  current members (by user id). An even split therefore gives the extra cents to the earliest
+  members: 100.00 among three is 33.34 + 33.33 + 33.33. The split is stored with the expense, so it does
+  not change when members join or leave later.
 - **Removed members:** removal ends all access to the group, history included. They can still export
   their own data.
 - **Editing expenses:** any member may edit or delete any expense; every change appears in the group's

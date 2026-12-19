@@ -18,6 +18,8 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 - `src/i18n/`: `locales.ts`, `request.ts` (next-intl config), `actions.ts` (`setLocale`). `messages/en.json`, `de.json`.
 - `src/lib/mail.ts`: `sendMail` (server only); `src/lib/mail-config.ts`: `mailConfig`, `appUrl` from the env.
 - `src/lib/groups/`: groups, the membership gate, invites, leaving and removal; `src/lib/currencies.ts`: ISO 4217 codes and labels.
+- `src/lib/money.ts`: parsing and formatting amounts and percentages; `src/lib/expenses/`: splits, balances,
+  expense queries, actions and the form check (see Money and Expenses and splitting).
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher. Unit tests sit next to the code as `*.test.ts`. Import from `src/` with `@/`.
 
 ## Commands
@@ -56,7 +58,7 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 ## Database
 
 - Tables live in `src/db/schema.ts`: `users`, `login_tokens`, `sessions`, `login_requests`, `groups`,
-  `group_members`, `group_invites` so far. Ids are
+  `group_members`, `group_invites`, `expenses`, `expense_shares`, `expense_activity` so far. Ids are
   `uuid` with `defaultRandom()`, times are `timestamp with time zone`. Change the schema, run
   `npm run db:generate` and commit the SQL in `drizzle/` with the schema change.
   Never edit or delete an applied migration; add a new one.
@@ -67,6 +69,13 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   `.env.local`, `.env`. Put a custom `DATABASE_URL` in `.env.local` or `.env`. Docker Compose reads `DB_PORT`
   only from `.env` or the shell, never from `.env.local`, so a custom `DB_PORT` goes in `.env`.
 - `scripts/seed.ts` (nothing to seed in M0) must stay safe to run twice once it inserts data.
+- Expenses: `expenses` (amount in minor units, `currency`, `spent_on` date, `paid_by`, `split_mode`),
+  `expense_shares` (each participant's computed `amount_minor` plus the `input_value` entered for the mode, so
+  edits show it again) and `expense_activity` (added/edited/deleted with a snapshot of description and amount).
+  Balances are never stored; compute them from expenses and shares. All access goes through
+  `src/lib/expenses/queries.ts` (server only, every function takes a `GroupAccess`; an expense id that is
+  malformed or of another group reads as not found). Writes take an already validated and split `ExpenseWrite`
+  (`records.ts`, pure) and record the activity entry in the same transaction.
 
 ## Auth
 
@@ -135,11 +144,15 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 
 ## Leaving and removal
 
-- `canLeaveGroup(access)` in `src/lib/groups/leave.ts` is the one place that decides whether a member may
-  leave. The group page, `/groups/[id]/leave` and `leaveGroup` all ask it. The creator cannot leave (the page
-  says so and shows no leave button); everyone else may. The "settle up before leaving" rule from
-  `docs/product.md` (a balance other than zero blocks leaving) goes there as another refusal reason once
-  balances exist; never check it anywhere else.
+- `canLeaveGroup(access, balanceMinor)` in `src/lib/groups/leave.ts` (pure) is the one place that decides
+  whether a member may leave; never check leave rules anywhere else. The group page, `/groups/[id]/leave` and
+  `leaveGroup` all ask it with the leaver's balance (`myBalance(access)` or the group page's balance lines).
+  Refusals, in this order: `creator` (the creator cannot leave), then `balance` (a balance other than zero,
+  owed or owing, blocks leaving: "settle up before leaving" in `docs/product.md`; the decision carries
+  `balanceMinor`). Refused pages say why ("You owe X" / "You are owed X") and show no leave button; the action
+  throws. Everyone else may leave.
+- Removing a member with a balance stays allowed (product decision); their balance stays in the group's
+  balances, marked as a former member, until settled.
 - `canRemoveMember(access, userId)`: only the creator, never themselves. `deleteMembership` never deletes the
   creator's row and reports whether a row was deleted; `removeMember` answers 404 when the id is not a member.
 - Removal ends access at once, because every page and action goes through `requireMembership`, which reads the
@@ -174,9 +187,58 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 - Never add or compare amounts of different currencies.
 - Every split sums to the expense amount to the cent. Divide in minor units, then hand out the leftover cents one
   each to participants in a fixed, documented order: 100.00 / 3 = 33.34 + 33.33 + 33.33.
-- The exact order that gets the leftover cents (for example payer first, join order, or sorted by id) is a product
-  decision for M2. Ask the owner; do not invent it. Document the chosen order here and in the code.
+- Leftover-cent rule (`docs/product.md`, product decisions): each participant first gets the floor of their exact
+  share; the leftover cents (fewer than the participants) go one each to the largest fractional remainders; ties
+  go in the order of the participants passed in, which is the group's join order (earliest first, then user id;
+  former members after current members). For an even split all remainders tie, so it is pure join order. The rule
+  lives only in `splitExpense` (`src/lib/expenses/split.ts`); never round a split anywhere else.
+- `src/lib/money.ts` (pure): `parseAmount(input, currency)` turns "12,50" or "12.50" into minor units (at most the
+  currency's minor digits from `Intl`, `minorDigits`; 1 to `MAX_AMOUNT_MINOR` = 1e9), `parsePercent("33.33")`
+  into basis points (3333). Both return `{ ok, ... }` or an error code and never use floats; `minorDigits`
+  and `parseAmount` throw only for a malformed currency code (pass the group's stored code).
+- `splitExpense({ amountMinor, mode, participants })` supports `even`, `shares` (whole numbers 1 to 1000),
+  `exact` (minor units, must add up to the amount) and `percent` (basis points, must add up to 10000). Invalid
+  input returns a typed error (`{ code, ... }`) for the UI to translate. The computed parts are stored with the
+  expense, so later membership changes never change an old expense.
+- `computeBalances(expenses)` (`src/lib/expenses/balances.ts`, pure): paid minus owed per user, in minor units;
+  balances are computed on read, never stored. They always sum to 0 (a seeded random test checks it).
 - Every split function gets unit tests asserting the parts sum to the amount, including leftovers and 1 cent.
+- Callers put participants in join order with `inJoinOrder(userIds, memberIds)` (split.ts) before splitting.
+- One definition each: the amount limit is `MAX_AMOUNT_MINOR` (money.ts) and the modes are `SPLIT_MODES` /
+  `SplitMode` (split.ts); `src/db/schema.ts` imports both for its checks.
+- Show money with `formatMoney(amountMinor, currency, locale)` (money.ts): it hands `Intl.NumberFormat` an
+  exact decimal string. A `spent_on` date is formatted with `timeZone: "UTC"` so no zone shifts the day.
+
+## Expenses and splitting
+
+- The form (`src/app/groups/[id]/expenses/expense-form.tsx`, `useActionState`) posts description, amount,
+  `spentOn`, `paidBy`, `mode`, `participants` (checkboxes) and one value per participant and mode named
+  `valueField(mode, userId)` (`shares.<id>`, `percent.<id>`, `exact.<id>`). All value fields are rendered; CSS
+  `:has` on the checked mode radio shows only the chosen mode's fields, so no script is needed.
+- `parseExpenseForm(form, { currency, memberIds, formerIds? })` (`expense-form.ts`, pure, unit-tested) checks
+  everything, refuses payers and participants outside `memberIds` ∪ `formerIds`, splits in join order and
+  returns an `ExpenseWrite` or error codes per field plus the typed values. Actions (`actions.ts`) go through
+  `requireMembership(form.get("groupId"))` and pass `listMembers` ids. After an error the form remounts
+  (`key` = `attempt` from the state) so radios, checkboxes and the payer select show what was sent.
+- Editing (`/groups/[id]/expenses/[expenseId]/edit`, action `updateExpense`) reuses the form: the page fills
+  it with `storedFormValues` (stored inputs as plain decimals via `minorToDecimal`) and offers
+  `editFormPeople` (current members in join order, then people already on the expense who left, by id); the
+  action passes those people as `formerIds`. Deleting has a confirm page (`.../delete`, action
+  `deleteExpense`) with one POST button and a back link. Both pages and actions load the expense with
+  `getExpense(access, id)` after `requireMembership` and answer 404 when it is null (malformed id, unknown, or
+  of another group). Any member may edit or delete any expense of the group.
+- The group page lists the latest 20 `expense_activity` entries (`listActivity`): who, added/edited/deleted
+  (an ICU `select`), the description and amount snapshot and a `<time>` in the active locale.
+- Balances (`src/lib/expenses/balance-queries.ts`, server only): `groupBalances(access, members?)` reads
+  `listGroupShares`, runs `computeBalances` and returns `balanceLines` (`balance-lines.ts`, pure): every
+  current member in join order, then former members whose balance is not zero, by user id, marked
+  `isMember: false`. `myBalance(access)` is the signed-in member's balance for leave checks. The group page's
+  Balances section shows each line as "owes X" / "is owed X" / "settled" in the group currency. Nothing
+  about balances is stored; never cache or persist them.
+- E2E: `addExpense(page, { description, amount })` in `e2e/groups.ts` adds an even split paid by the signed-in
+  user from the open group page. Edit and delete links have accessible names "Edit <description>" and
+  "Delete <description>". `e2e/expenses.spec.ts` covers adding, editing, deleting, the activity feed and 404s;
+  `e2e/balances.spec.ts` covers balances, former members and leaving with a balance.
 
 ## i18n (EN/DE)
 

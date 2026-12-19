@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { myBalance } from "@/lib/expenses/balance-queries";
 import { leaveGroup } from "@/lib/groups/actions";
 import { canLeaveGroup } from "@/lib/groups/leave";
 import { requireMembership } from "@/lib/groups/membership";
+import { formatMoney } from "@/lib/money";
 import { pageTitle } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -20,7 +22,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LeaveGroupPage({ params }: Props) {
   const access = await requireMembership((await params).id);
   const { group } = access;
-  const [t, decision] = await Promise.all([getTranslations("LeaveGroup"), canLeaveGroup(access)]);
+  const [t, locale, balance] = await Promise.all([
+    getTranslations("LeaveGroup"),
+    getLocale(),
+    myBalance(access),
+  ]);
+  const decision = canLeaveGroup(access, balance);
   const back = (
     <Button asChild variant="outline">
       <Link href={`/groups/${group.id}`}>{t("cancel")}</Link>
@@ -33,7 +40,14 @@ export default async function LeaveGroupPage({ params }: Props) {
         <h1 className="text-3xl font-semibold tracking-tight break-words">
           {t("refusedTitle", { group: group.name })}
         </h1>
-        <p>{t(`refused.${decision.reason}`)}</p>
+        <p>
+          {decision.reason === "balance"
+            ? t("refused.balance", {
+                direction: decision.balanceMinor < 0 ? "owe" : "owed",
+                amount: formatMoney(Math.abs(decision.balanceMinor), group.currency, locale),
+              })
+            : t("refused.creator")}
+        </p>
         {back}
       </main>
     );

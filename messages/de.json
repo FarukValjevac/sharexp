@@ -31,6 +31,28 @@
     "creator": "Ersteller",
     "you": "du",
     "allGroups": "Alle Gruppen",
+    "expenses": {
+      "title": "Ausgaben",
+      "add": "Ausgabe hinzufügen",
+      "none": "Noch keine Ausgaben.",
+      "paidBy": "Bezahlt von {email}",
+      "edit": "Bearbeiten",
+      "editLabel": "{description} bearbeiten",
+      "delete": "Löschen",
+      "deleteLabel": "{description} löschen"
+    },
+    "balances": {
+      "title": "Salden",
+      "owes": "schuldet {amount}",
+      "owed": "bekommt {amount}",
+      "settled": "ausgeglichen",
+      "former": "ehemaliges Mitglied"
+    },
+    "activity": {
+      "title": "Aktivität",
+      "none": "Noch ist nichts passiert.",
+      "entry": "{email} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}"
+    },
     "invite": {
       "title": "Leute einladen",
       "intro": "Wer diesen Link hat, kann der Gruppe nach der Anmeldung beitreten.",
@@ -48,7 +70,74 @@
       "title": "Gruppe verlassen",
       "action": "Gruppe verlassen",
       "refused": {
-        "creator": "Du hast diese Gruppe angelegt und kannst sie deshalb nicht verlassen."
+        "creator": "Du hast diese Gruppe angelegt und kannst sie deshalb nicht verlassen.",
+        "balance": "{direction, select, owe {Du schuldest {amount}} other {Du bekommst noch {amount}}}. Du kannst die Gruppe verlassen, sobald dein Saldo null ist."
+      }
+    }
+  },
+  "NewExpense": {
+    "title": "Ausgabe hinzufügen",
+    "submit": "Ausgabe hinzufügen"
+  },
+  "EditExpense": {
+    "title": "{description} bearbeiten",
+    "submit": "Änderungen speichern"
+  },
+  "DeleteExpense": {
+    "title": "{description} löschen?",
+    "body": "Die Ausgabe über {amount}, bezahlt von {email}, wird entfernt und zählt für niemanden mehr. Die Aktivitätsliste behält einen Vermerk.",
+    "confirm": "Ausgabe löschen",
+    "cancel": "Zurück zur Gruppe"
+  },
+  "ExpenseForm": {
+    "description": "Beschreibung",
+    "amount": "Betrag ({currency})",
+    "date": "Datum",
+    "paidBy": "Bezahlt von",
+    "mode": {
+      "legend": "Aufteilung",
+      "even": "Gleichmäßig",
+      "shares": "Nach Anteilen",
+      "exact": "Nach genauen Beträgen",
+      "percent": "Nach Prozent"
+    },
+    "participants": "Geteilt von",
+    "participantsHint": "Nur die ausgewählten Personen teilen die Ausgabe. Für die gewählte Aufteilung braucht jede Person einen Wert.",
+    "value": {
+      "shares": "Anteile",
+      "percent": "Prozent",
+      "exact": "Betrag ({currency})"
+    },
+    "valueFor": "für {email}",
+    "cancel": "Abbrechen",
+    "error": {
+      "description": {
+        "required": "Gib eine Beschreibung ein.",
+        "tooLong": "Die Beschreibung darf höchstens 100 Zeichen lang sein.",
+        "controlCharacters": "Die Beschreibung darf keine Zeilenumbrüche, Tabulatoren oder anderen Steuerzeichen enthalten."
+      },
+      "amount": {
+        "invalid": "Gib einen Betrag ein, z. B. 12,50.",
+        "too_many_decimals": "Verwende {digits, plural, =0 {keine Nachkommastellen} one {höchstens # Nachkommastelle} other {höchstens # Nachkommastellen}}.",
+        "not_positive": "Gib einen Betrag über 0 ein.",
+        "too_large": "Der Betrag ist zu groß."
+      },
+      "date": "Gib ein Datum zwischen 2000 und 2099 ein.",
+      "paidBy": "Wähle ein Mitglied der Gruppe.",
+      "mode": "Wähle, wie die Ausgabe aufgeteilt wird.",
+      "participants": {
+        "none": "Wähle mindestens eine Person, die die Ausgabe teilt.",
+        "invalid": "Wähle nur Mitglieder der Gruppe."
+      },
+      "value": {
+        "shares": "Gib eine ganze Zahl von 1 bis 1000 ein.",
+        "percent": "Gib einen Prozentsatz über 0 und bis 100 ein, mit höchstens zwei Nachkommastellen.",
+        "exact": "Gib einen Betrag von 0 oder mehr ein, mit {digits, plural, =0 {keinen Nachkommastellen} one {höchstens # Nachkommastelle} other {höchstens # Nachkommastellen}}."
+      },
+      "split": {
+        "percent_sum": "Die Prozentsätze ergeben zusammen {total} %, nicht 100 %.",
+        "exact_short": "Die Beträge ergeben zusammen {difference} weniger als die Gesamtsumme.",
+        "exact_over": "Die Beträge ergeben zusammen {difference} mehr als die Gesamtsumme."
       }
     }
   },
@@ -59,7 +148,8 @@
     "cancel": "Zurück zur Gruppe",
     "refusedTitle": "Du kannst {group} nicht verlassen",
     "refused": {
-      "creator": "Du hast diese Gruppe angelegt und kannst sie deshalb nicht verlassen."
+      "creator": "Du hast diese Gruppe angelegt und kannst sie deshalb nicht verlassen.",
+      "balance": "{direction, select, owe {Du schuldest {amount}} other {Du bekommst noch {amount}}}. Du kannst die Gruppe verlassen, sobald dein Saldo null ist."
     }
   },
   "RemoveMember": {
