@@ -35,11 +35,19 @@ export function minorToDecimal(amountMinor: number, digits: number): string {
  * Formats minor units as money in `locale` ("€1,234.50", "1.234,50 €"). The amount goes to
  * `Intl.NumberFormat` as an exact decimal string, never through a division.
  */
-export function formatMoney(amountMinor: number, currency: string, locale: string): string {
+export function formatMoney(
+  amountMinor: number,
+  currency: string,
+  locale: string,
+  /** `code` shows the ISO code ("USD 100.00"), where a symbol like "$" would be ambiguous. */
+  display: "symbol" | "code" = "symbol",
+): string {
   const decimal = minorToDecimal(amountMinor, minorDigits(currency));
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-    decimal as Intl.StringNumericLiteral,
-  );
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    currencyDisplay: display,
+  }).format(decimal as Intl.StringNumericLiteral);
 }
 
 export type AmountError = "invalid" | "too_many_decimals" | "not_positive" | "too_large";

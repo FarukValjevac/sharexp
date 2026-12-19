@@ -12,7 +12,9 @@ import {
   users,
 } from "@/db/schema";
 import type { GroupAccess } from "@/lib/groups/membership";
+import type { ConvertedExpense, ExpenseOriginal } from "./conversion";
 import {
+  assertStorableConversion,
   assertStorableExpense,
   type ExpenseWrite,
   groupShareRows,
@@ -30,6 +32,11 @@ export type ExpenseListItem = {
   currency: string;
   /** Calendar date as `YYYY-MM-DD`. */
   spentOn: string;
+  /**
+   * The amount as entered and the rates it was converted with; for an expense entered in the home
+   * currency the same amount, rates `"1"` and the expense date.
+   */
+  original: ExpenseOriginal;
   splitMode: SplitMode;
   paidBy: string;
   payerEmail: string;
@@ -42,6 +49,13 @@ const listColumns = {
   amountMinor: expenses.amountMinor,
   currency: expenses.currency,
   spentOn: expenses.spentOn,
+  original: {
+    amountMinor: expenses.originalAmountMinor,
+    currency: expenses.originalCurrency,
+    rateDate: expenses.rateDate,
+    fromPerEur: expenses.fromPerEur,
+    toPerEur: expenses.toPerEur,
+  },
   splitMode: expenses.splitMode,
   paidBy: expenses.paidBy,
   payerEmail: users.email,
@@ -131,13 +145,24 @@ async function insertShares(tx: Tx, expenseId: string, input: ExpenseWrite): Pro
   );
 }
 
+/** The columns that record the amount as entered and its conversion. */
+const originalColumns = ({ original }: ConvertedExpense) => ({
+  originalAmountMinor: original.amountMinor,
+  originalCurrency: original.currency,
+  rateDate: original.rateDate,
+  fromPerEur: original.fromPerEur,
+  toPerEur: original.toPerEur,
+});
+
 /**
- * Stores a validated, already split expense in the group's currency, its shares and an "added"
- * activity entry in one transaction; returns its id. Callers check payer and participants first.
+ * Stores a validated, already split and converted expense (total and shares in the group's
+ * currency, the amount as entered and the rates used), its shares and an "added" activity entry in
+ * one transaction; returns its id. Callers check payer and participants first.
  */
-export async function insertExpense(access: GroupAccess, input: ExpenseWrite): Promise<string> {
-  assertStorableExpense(input);
+export async function insertExpense(access: GroupAccess, input: ConvertedExpense): Promise<string> {
   const { group, user } = access;
+  assertStorableExpense(input);
+  assertStorableConversion(input, group.currency);
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(expenses)
@@ -147,6 +172,7 @@ export async function insertExpense(access: GroupAccess, input: ExpenseWrite): P
         amountMinor: input.amountMinor,
         currency: group.currency,
         spentOn: input.spentOn,
+        ...originalColumns(input),
         paidBy: input.paidBy,
         splitMode: input.splitMode,
         createdBy: user.id,
@@ -164,19 +190,20 @@ export async function insertExpense(access: GroupAccess, input: ExpenseWrite): P
 }
 
 /**
- * Replaces an expense of the group and its shares, and records an "edited" entry, in one
- * transaction. Returns false (and changes nothing) when the id is malformed or names no expense of
- * this group.
+ * Replaces an expense of the group (with its amount as entered and conversion) and its shares, and
+ * records an "edited" entry, in one transaction. Returns false (and changes nothing) when the id is
+ * malformed or names no expense of this group.
  */
 export async function updateExpense(
   access: GroupAccess,
   expenseId: unknown,
-  input: ExpenseWrite,
+  input: ConvertedExpense,
 ): Promise<boolean> {
+  const { group } = access;
   assertStorableExpense(input);
+  assertStorableConversion(input, group.currency);
   if (!isExpenseId(expenseId)) return false;
   const id = expenseId.toLowerCase();
-  const { group } = access;
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(expenses)
@@ -184,6 +211,7 @@ export async function updateExpense(
         description: input.description,
         amountMinor: input.amountMinor,
         spentOn: input.spentOn,
+        ...originalColumns(input),
         paidBy: input.paidBy,
         splitMode: input.splitMode,
         updatedAt: sql`now()`,

@@ -50,6 +50,16 @@ First Playwright run on a machine: `npx playwright install chromium`.
   on read, never stored); the expense form check `expense-form.ts` (pure) and the `createExpense`,
   `updateExpense` and `deleteExpense` actions (`actions.ts`). Pages under `src/app/groups/[id]/expenses/`
   (`new/`, `[expenseId]/edit/`, `[expenseId]/delete/`; shared form component `expense-form.tsx`).
+  Foreign-currency expenses: `expenses.amount_minor`/`currency` always hold the home-currency amount; the
+  amount as entered and its conversion sit in `original_amount_minor`, `original_currency`, `rate_date`,
+  `from_per_eur`, `to_per_eur`. `conversion.ts` (pure): `planConversion` (home currency, keep the stored
+  conversion on an edit with unchanged amount/currency/date, no rate, or look one up), `convertWithRates`,
+  `toHomeCurrency` (home shares in proportion via `splitProportional`).
+- `src/lib/rates/`: ECB exchange rates. Pure: `ECB_CURRENCIES`/`expenseCurrencies` (`ecb-currencies.ts`),
+  `parseEcbXml` (`ecb-feed.ts`), `convertMinor` (`convert.ts`: `BigInt`, rounded once, half away from zero),
+  `rateOnOrBefore` (`lookup.ts`), the cache decision (`cache-decision.ts`); `source.ts` (the ECB over HTTPS or
+  the file in `ECB_RATES_FILE`); `findRate` (`queries.ts`, server only) caches days in `exchange_rates` and
+  fetches on demand. Recorded feed for tests: `src/lib/rates/fixtures/eurofxref-hist-sample.xml`.
 - `src/lib/payments/`: payments between members. Pure: storage shapes and `paymentParties` (`records.ts`), the
   form check `payment-form.ts`, the activity feed merge `feed.ts`; server queries in `queries.ts` (payments and
   their activity, every write in one transaction with its activity entry; `getPayment` finds only payments of
@@ -70,7 +80,7 @@ First Playwright run on a machine: `npx playwright install chromium`.
   activity feed in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`; payments
   (recording, editing, deleting, balances, refused parties and non-members) in `payments.spec.ts`; settling
   up (mark as paid, stale suggestions, two confirmations at once, too large to mark, former members, leaving
-  after settling) in `settle.spec.ts`.
+  after settling) in `settle.spec.ts`; foreign-currency expenses in `currencies.spec.ts`.
 - `scripts/`: `tsx` scripts (`seed.ts`).
 - `.github/workflows/ci.yml`: CI, started by hand only (push and pull request triggers are paused).
 - `.claude/`: Claude Code configuration; `.claude/skills` links to `skills/`. Prettier skips it.
@@ -98,6 +108,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - The per-IP sign-in limit (30 links per 15 minutes) reads `X-Forwarded-For` only with `TRUST_PROXY=1`; without
   it all requests share one counter, so many sign-ins from `npm run dev` within 15 minutes hit the limit. The e2e
   server sets `TRUST_PROXY=1` and specs importing `test` from `e2e/auth.ts` send their own address.
+- Exchange rates in e2e come from `ECB_RATES_FILE` (set in `playwright.config.ts` to the recorded feed,
+  2026-11-30 to 2026-12-18): use expense dates in that range. Tests never call the ECB.
 - The e2e app is a production build: it reads `.env.production*`, `.env.local` and `.env`, while `npm run dev`,
   `db:migrate` and `db:seed` read `.env.development*`, `.env.local` and `.env`. Put a custom `DATABASE_URL` in
   `.env.local` or `.env`. Docker Compose reads `DB_PORT` only from `.env` or the shell, never from `.env.local`,

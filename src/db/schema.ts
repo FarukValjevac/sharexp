@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -141,9 +142,13 @@ export const groupInvites = pgTable(
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 /**
- * An expense of a group: who paid how much for what, on which day. Amounts are integers in minor
- * units of `currency` (the group's home currency for now). How it is shared is in `expense_shares`;
- * balances are computed from both on read, never stored.
+ * An expense of a group: who paid how much for what, on which day. `amount_minor` is in minor units
+ * of `currency`, the group's home currency, and is what shares and balances use. The amount as
+ * entered is `original_amount_minor` in `original_currency`, converted with the two ECB rates per
+ * euro `from_per_eur` and `to_per_eur` published on `rate_date` (the expense date or the last
+ * earlier day with rates). They are stored so the converted amount is never recomputed. An expense
+ * entered in the home currency stores the same amount, both rates 1 and `rate_date = spent_on`.
+ * How it is shared is in `expense_shares`; balances are computed from both on read, never stored.
  */
 export const expenses = pgTable(
   "expenses",
@@ -156,6 +161,11 @@ export const expenses = pgTable(
     amountMinor: integer("amount_minor").notNull(),
     currency: char("currency", { length: 3 }).notNull(),
     spentOn: date("spent_on", { mode: "string" }).notNull(),
+    originalAmountMinor: integer("original_amount_minor").notNull(),
+    originalCurrency: char("original_currency", { length: 3 }).notNull(),
+    rateDate: date("rate_date", { mode: "string" }).notNull(),
+    fromPerEur: numeric("from_per_eur").notNull(),
+    toPerEur: numeric("to_per_eur").notNull(),
     paidBy: uuid("paid_by")
       .notNull()
       .references(() => users.id),
@@ -175,6 +185,17 @@ export const expenses = pgTable(
     check("expenses_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check("expenses_split_mode", sql`${t.splitMode} in (${inList(SPLIT_MODES)})`),
     check("expenses_spent_on_range", sql`${t.spentOn} between '2000-01-01' and '2099-12-31'`),
+    check(
+      "expenses_original_amount_range",
+      sql`${t.originalAmountMinor} between 1 and ${sql.raw(String(MAX_AMOUNT_MINOR))}`,
+    ),
+    check("expenses_original_currency_code", sql`${t.originalCurrency} ~ '^[A-Z]{3}$'`),
+    check("expenses_rate_date_not_after_spent_on", sql`${t.rateDate} <= ${t.spentOn}`),
+    check("expenses_rates_positive", sql`${t.fromPerEur} > 0 and ${t.toPerEur} > 0`),
+    check(
+      "expenses_home_currency_unconverted",
+      sql`${t.originalCurrency} <> ${t.currency} or (${t.originalAmountMinor} = ${t.amountMinor} and ${t.fromPerEur} = 1 and ${t.toPerEur} = 1)`,
+    ),
     index("expenses_group_id_spent_on_idx").on(t.groupId, t.spentOn),
     index("expenses_paid_by_idx").on(t.paidBy),
   ],
@@ -313,5 +334,24 @@ export const paymentActivity = pgTable(
     check("payment_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
     index("payment_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
     index("payment_activity_payment_id_idx").on(t.paymentId),
+  ],
+);
+
+/**
+ * ECB reference rates fetched so far: units of `currency` per 1 EUR on `rate_date`, as the decimal
+ * the ECB published. A cache, filled on demand by `src/lib/rates/queries.ts`; EUR itself has no row.
+ * Rows are only ever added, so a stored expense keeps explaining its conversion.
+ */
+export const exchangeRates = pgTable(
+  "exchange_rates",
+  {
+    rateDate: date("rate_date", { mode: "string" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    perEur: numeric("per_eur").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.rateDate, t.currency] }),
+    check("exchange_rates_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("exchange_rates_per_eur_positive", sql`${t.perEur} > 0`),
   ],
 );

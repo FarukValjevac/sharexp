@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { currencyLabel } from "@/lib/currencies";
 import { updateExpense } from "@/lib/expenses/actions";
 import { storedFormValues } from "@/lib/expenses/expense-form";
 import { getExpense } from "@/lib/expenses/queries";
 import { editFormPeople } from "@/lib/expenses/records";
 import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
-import { minorDigits } from "@/lib/money";
+import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { pageTitle } from "@/lib/site";
 import { ExpenseForm } from "../../expense-form";
 
@@ -31,7 +32,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditExpensePage({ params }: Props) {
   const { access, expense } = await load(params);
   const { group } = access;
-  const [t, members] = await Promise.all([getTranslations("EditExpense"), listMembers(access)]);
+  const [t, locale, members] = await Promise.all([
+    getTranslations("EditExpense"),
+    getLocale(),
+    listMembers(access),
+  ]);
   // People already on the expense stay selectable after they left the group.
   const people = editFormPeople(members, expense);
 
@@ -45,13 +50,20 @@ export default async function EditExpensePage({ params }: Props) {
         action={updateExpense}
         groupId={group.id}
         expenseId={expense.id}
-        currency={group.currency}
-        digits={minorDigits(group.currency)}
+        home={group.currency}
+        currencies={expenseCurrencies(group.currency).map((code) => ({
+          code,
+          label: currencyLabel(code, locale),
+        }))}
         members={people}
-        initial={storedFormValues(expense, {
-          currency: group.currency,
-          people: people.map((person) => person.userId),
-        })}
+        // The amount and exact parts as entered, in the currency they were entered in.
+        initial={storedFormValues(
+          { ...expense, amountMinor: expense.original.amountMinor },
+          {
+            currency: expense.original.currency,
+            people: people.map((person) => person.userId),
+          },
+        )}
         submitLabel={t("submit")}
       />
     </main>

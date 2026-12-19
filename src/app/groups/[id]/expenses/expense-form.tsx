@@ -2,7 +2,7 @@
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ExpenseFormState } from "@/lib/expenses/actions";
 import {
@@ -13,7 +13,7 @@ import {
   valueField,
 } from "@/lib/expenses/expense-form";
 import { SPLIT_MODES } from "@/lib/expenses/split";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, minorDigits } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
@@ -34,9 +34,10 @@ type Props = {
   groupId: string;
   /** The expense being edited; absent when adding one. */
   expenseId?: string;
-  currency: string;
-  /** Decimals the currency allows, for the error message. */
-  digits: number;
+  /** The group's home currency: balances are kept in it, other currencies are converted. */
+  home: string;
+  /** The currencies an expense can be entered in, with their labels, sorted by code. */
+  currencies: { code: string; label: string }[];
   members: ExpenseFormMember[];
   /** Values the form starts with. */
   initial: ExpenseFormValues;
@@ -48,8 +49,8 @@ export function ExpenseForm({
   action,
   groupId,
   expenseId,
-  currency,
-  digits,
+  home,
+  currencies,
   members,
   initial,
   submitLabel,
@@ -60,6 +61,18 @@ export function ExpenseForm({
   const [state, formAction, pending] = useActionState(action, null);
   const values = state?.values ?? initial;
   const errors = state?.errors ?? {};
+  // Labels and messages follow the chosen currency. This state outlives an attempt (only the
+  // fields under the keyed <form> remount), which is right: it holds the currency just submitted.
+  const [currency, setCurrency] = useState(values.currency || home);
+  const digits = minorDigits(currency);
+  const currencyError =
+    errors.currency === "unavailable"
+      ? t("error.currency.unavailable", {
+          currency: values.currency,
+          date: values.spentOn,
+          home,
+        })
+      : errors.currency && t("error.currency.invalid");
 
   /** `aria-describedby` and `aria-invalid` for a field with an optional hint. */
   const described = (id: string, error: unknown, hint?: string) => ({
@@ -121,7 +134,31 @@ export function ExpenseForm({
         className={fieldClass}
       />
       <p id="expense-amount-error" role="alert" className={errorClass}>
-        {errors.amount && t(`error.amount.${errors.amount}`, { digits })}
+        {errors.amount && t(`error.amount.${errors.amount}`, { digits, home })}
+      </p>
+
+      <label htmlFor="expense-currency" className="text-sm font-medium">
+        {t("currency")}
+      </label>
+      <select
+        id="expense-currency"
+        name="currency"
+        value={currency}
+        onChange={(event) => setCurrency(event.target.value)}
+        {...described("expense-currency", errors.currency, "expense-currency-hint")}
+        className={fieldClass}
+      >
+        {currencies.map((option) => (
+          <option key={option.code} value={option.code}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <p id="expense-currency-hint" className="text-muted-foreground text-sm">
+        {t("currencyHint", { home })}
+      </p>
+      <p id="expense-currency-error" role="alert" className={errorClass}>
+        {currencyError}
       </p>
 
       <label htmlFor="expense-date" className="text-sm font-medium">

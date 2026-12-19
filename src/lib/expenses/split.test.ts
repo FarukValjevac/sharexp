@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { inJoinOrder, splitExpense, type SplitInput, type SplitMode } from "./split";
+import {
+  inJoinOrder,
+  splitExpense,
+  type SplitInput,
+  type SplitMode,
+  splitProportional,
+} from "./split";
 
 const [a, b, c, d] = ["user-a", "user-b", "user-c", "user-d"];
 
@@ -234,6 +240,70 @@ describe("splitExpense: input checks", () => {
     };
     const first = splitExpense(input);
     for (let i = 0; i < 20; i++) expect(splitExpense(input)).toEqual(first);
+  });
+});
+
+describe("splitProportional", () => {
+  const sum = (parts: number[]) => parts.reduce((total, part) => total + part, 0);
+
+  it("gives leftover cents to the largest remainders", () => {
+    // 4623.5, 2774.1 and 1849.4: the one leftover cent goes to the remainder .5.
+    expect(splitProportional(9247, [5000, 3000, 2000])).toEqual([4624, 2774, 1849]);
+  });
+
+  it("gives leftover cents on equal remainders in the given order", () => {
+    expect(splitProportional(100, [1, 1, 1])).toEqual([34, 33, 33]);
+    expect(splitProportional(102, [1, 1, 1, 1])).toEqual([26, 26, 25, 25]);
+    expect(splitProportional(7, [2, 1, 2])).toEqual([3, 1, 3]);
+  });
+
+  it("gives nothing to a weight of 0", () => {
+    expect(splitProportional(10, [0, 1, 1, 1])).toEqual([0, 4, 3, 3]);
+    expect(splitProportional(1, [1, 0])).toEqual([1, 0]);
+  });
+
+  it("splits a total of 0 into zeros", () => {
+    expect(splitProportional(0, [3, 1])).toEqual([0, 0]);
+  });
+
+  it("stays exact where total × weight exceeds 2^53", () => {
+    // 999999999 × 999999999 / 1e9 = 999999998.000000001: floor 999999998, tiny remainder; the
+    // second part 0.999999999 has the larger remainder and gets the leftover unit.
+    expect(splitProportional(999_999_999, [999_999_999, 1])).toEqual([999_999_998, 1]);
+  });
+
+  it.each([
+    [1, [1]],
+    [1001, [3, 7, 3]],
+    [92_47, [100_00, 0, 33_33]],
+    [1_000_000_000, [1_000_000_000, 999_999_999, 1, 7]],
+  ])("sums to the total %i for weights %j", (total, weights) => {
+    const parts = splitProportional(total, weights);
+    expect(sum(parts)).toBe(total);
+    expect(parts).toHaveLength(weights.length);
+    expect(parts.every((part) => Number.isSafeInteger(part) && part >= 0)).toBe(true);
+  });
+
+  it("matches splitExpense for the same weights", () => {
+    const result = splitExpense({
+      amountMinor: 1001,
+      mode: "shares",
+      participants: withValues([a, 3], [b, 7], [c, 3]),
+    });
+    expect(result.ok && result.shares.map((share) => share.amountMinor)).toEqual(
+      splitProportional(1001, [3, 7, 3]),
+    );
+  });
+
+  it.each([
+    ["no weights", 100, []],
+    ["only zero weights", 100, [0, 0]],
+    ["a negative weight", 100, [2, -1]],
+    ["a fractional weight", 100, [1.5, 1]],
+    ["a negative total", -1, [1]],
+    ["a fractional total", 1.5, [1]],
+  ])("refuses %s with a fixed error", (_, total, weights) => {
+    expect(() => splitProportional(total, weights)).toThrow("Cannot split in proportion");
   });
 });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
+import type { ConvertedExpense, ExpenseOriginal } from "./conversion";
 import {
+  assertStorableConversion,
   assertStorableExpense,
   editFormPeople,
   type ExpenseWrite,
@@ -96,6 +98,58 @@ describe("assertStorableExpense", () => {
   ] satisfies [string, Partial<ExpenseWrite>][])("refuses %s with a fixed message", (_, bad) => {
     expect(() => assertStorableExpense(expense(bad))).toThrow("Expense is not storable");
   });
+});
+
+describe("assertStorableConversion", () => {
+  const original: ExpenseOriginal = {
+    amountMinor: 10000,
+    currency: "USD",
+    rateDate: "2026-12-18",
+    fromPerEur: "1.0815",
+    toPerEur: "1",
+  };
+  const converted = (
+    overrides: Partial<ConvertedExpense> = {},
+    originalOverrides: Partial<ExpenseOriginal> = {},
+  ): ConvertedExpense => ({
+    ...expense({ amountMinor: 9246 }),
+    shares: [{ userId: A, amountMinor: 9246, inputValue: null }],
+    currency: "EUR",
+    ...overrides,
+    original: { ...original, ...originalOverrides },
+  });
+
+  it("accepts a converted expense whose rate day is before the expense date", () => {
+    expect(() => assertStorableConversion(converted(), "EUR")).not.toThrow();
+  });
+
+  it("accepts a home-currency expense stored unconverted", () => {
+    const home = converted(
+      { amountMinor: 10000 },
+      { currency: "EUR", amountMinor: 10000, fromPerEur: "1", rateDate: "2026-12-19" },
+    );
+    expect(() => assertStorableConversion(home, "EUR")).not.toThrow();
+  });
+
+  it.each([
+    ["a total in another currency than the home one", { currency: "USD" }, {}],
+    ["an original amount of 0", {}, { amountMinor: 0 }],
+    ["an original amount above the limit", {}, { amountMinor: MAX_AMOUNT_MINOR + 1 }],
+    ["a malformed original currency", {}, { currency: "usd" }],
+    ["a rate that is not a positive decimal", {}, { fromPerEur: "0" }],
+    ["a rate written as a float", {}, { toPerEur: "1e3" }],
+    ["a malformed rate date", {}, { rateDate: "2026-12-32" }],
+    ["a rate date after the expense date", {}, { rateDate: "2026-12-20" }],
+    ["a home-currency expense with a rate", {}, { currency: "EUR", fromPerEur: "1.0815" }],
+    ["a home-currency expense with another amount", {}, { currency: "EUR", fromPerEur: "1" }],
+  ] satisfies [string, Partial<ConvertedExpense>, Partial<ExpenseOriginal>][])(
+    "refuses %s with a fixed message",
+    (_, overrides, originalOverrides) => {
+      expect(() =>
+        assertStorableConversion(converted(overrides, originalOverrides), "EUR"),
+      ).toThrow("Expense conversion is not storable");
+    },
+  );
 });
 
 describe("groupShareRows", () => {

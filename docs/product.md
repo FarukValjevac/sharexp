@@ -76,6 +76,12 @@ Decided by the owner (2026-12-19):
   current members (by user id). An even split therefore gives the extra cents to the earliest
   members: 100.00 among three is 33.34 + 33.33 + 33.33. The split is stored with the expense, so it does
   not change when members join or leave later.
+- **Currency conversion rounding:** an expense in another currency is converted into the group's home
+  currency with the two ECB rates per euro of the expense date (or the last earlier day with rates), exactly,
+  and rounded once to the home currency's minor unit, half away from zero (92.465 → 92.47). The rates and the
+  converted amount are stored with the expense and never recomputed unless its amount, currency or date
+  changes. The shares in the home currency split the converted amount in proportion to the shares as entered,
+  with the leftover-cent rule below.
 - **Removed members:** removal ends all access to the group, history included. They can still export
   their own data.
 - **Editing expenses:** any member may edit or delete any expense; every change appears in the group's

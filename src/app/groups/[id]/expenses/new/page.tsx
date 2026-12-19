@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { currencyLabel } from "@/lib/currencies";
 import { createExpense } from "@/lib/expenses/actions";
 import { todayIso, valueField } from "@/lib/expenses/expense-form";
 import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
-import { minorDigits } from "@/lib/money";
+import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { pageTitle } from "@/lib/site";
 import { ExpenseForm } from "../expense-form";
 
@@ -18,7 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function NewExpensePage({ params }: Props) {
   const access = await requireMembership((await params).id);
   const { group, user } = access;
-  const [t, members] = await Promise.all([getTranslations("NewExpense"), listMembers(access)]);
+  const [t, locale, members] = await Promise.all([
+    getTranslations("NewExpense"),
+    getLocale(),
+    listMembers(access),
+  ]);
   const ids = members.map((member) => member.userId);
 
   return (
@@ -28,12 +33,16 @@ export default async function NewExpensePage({ params }: Props) {
       <ExpenseForm
         action={createExpense}
         groupId={group.id}
-        currency={group.currency}
-        digits={minorDigits(group.currency)}
+        home={group.currency}
+        currencies={expenseCurrencies(group.currency).map((code) => ({
+          code,
+          label: currencyLabel(code, locale),
+        }))}
         members={members.map(({ userId, email }) => ({ userId, email }))}
         initial={{
           description: "",
           amount: "",
+          currency: group.currency,
           spentOn: todayIso(),
           paidBy: user.id,
           mode: "even",

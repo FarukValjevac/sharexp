@@ -39,7 +39,8 @@
       "edit": "Edit",
       "editLabel": "Edit {description}",
       "delete": "Delete",
-      "deleteLabel": "Delete {description}"
+      "deleteLabel": "Delete {description}",
+      "rateOf": "rate of {date}"
     },
     "payments": {
       "title": "Payments",
@@ -114,6 +115,8 @@
   "ExpenseForm": {
     "description": "Description",
     "amount": "Amount ({currency})",
+    "currency": "Currency",
+    "currencyHint": "Other currencies are converted into {home} at the ECB rate of the expense date.",
     "date": "Date",
     "paidBy": "Paid by",
     "mode": {
@@ -142,7 +145,13 @@
         "invalid": "Enter an amount, e.g. 12.50.",
         "too_many_decimals": "Use at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
         "not_positive": "Enter an amount above 0.",
-        "too_large": "The amount is too large."
+        "too_large": "The amount is too large.",
+        "converted_zero": "Converted into {home} the amount is 0. Enter a larger amount.",
+        "converted_too_large": "Converted into {home} the amount is too large."
+      },
+      "currency": {
+        "invalid": "Choose a currency from the list.",
+        "unavailable": "No exchange rate for {currency} on {date} is available yet. Try again later or enter the amount in {home}."
       },
       "date": "Enter a date between 2000 and 2099.",
       "paidBy": "Choose a member of the group.",

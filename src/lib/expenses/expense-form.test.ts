@@ -6,11 +6,13 @@ const A = "a0000000-0000-4000-8000-000000000000";
 const B = "b0000000-0000-4000-8000-000000000000";
 const C = "00000000-0000-4000-8000-00000000000c";
 const OUTSIDER = "f0000000-0000-4000-8000-000000000000";
-const context = { currency: "EUR", memberIds: [A, B, C] };
+const context = { currency: "EUR", currencies: ["EUR"], memberIds: [A, B, C] };
+const foreign = { ...context, currencies: ["EUR", "USD", "JPY"] };
 
 type Fields = {
   description?: string;
   amount?: string;
+  currency?: string;
   spentOn?: string;
   paidBy?: string;
   mode?: string;
@@ -22,6 +24,7 @@ function form(fields: Fields = {}): FormData {
   const data = new FormData();
   data.set("description", fields.description ?? "Dinner");
   data.set("amount", fields.amount ?? "100.00");
+  if (fields.currency !== undefined) data.set("currency", fields.currency);
   data.set("spentOn", fields.spentOn ?? "2026-12-19");
   data.set("paidBy", fields.paidBy ?? A);
   data.set("mode", fields.mode ?? "even");
@@ -44,6 +47,7 @@ describe("parseExpenseForm", () => {
       data: {
         description: "Dinner",
         amountMinor: 10000,
+        currency: "EUR",
         spentOn: "2026-12-19",
         paidBy: A,
         splitMode: "even",
@@ -53,6 +57,8 @@ describe("parseExpenseForm", () => {
           { userId: C, amountMinor: 3333, inputValue: null },
         ],
       },
+      // What was typed, for the form if the conversion refuses the entry afterwards.
+      values: expect.objectContaining({ amount: "100.00", participants: [C, B, A] }),
     });
   });
 
@@ -144,6 +150,66 @@ describe("parseExpenseForm", () => {
     ["10000000.01", "too_large"],
   ])("refuses the amount %j as %s", (amount, code) => {
     expect(errorsOf({ amount }).amount).toBe(code);
+  });
+
+  it("takes the home currency when no currency is posted", () => {
+    const result = parseExpenseForm(form(), foreign);
+    expect(result.ok && result.data.currency).toBe("EUR");
+  });
+
+  it("reads the amount and exact parts in the chosen currency", () => {
+    const result = parseExpenseForm(
+      form({
+        amount: "1500",
+        currency: "JPY",
+        mode: "exact",
+        participants: [A, B],
+        values: { [valueField("exact", A)]: "1000", [valueField("exact", B)]: "500" },
+      }),
+      foreign,
+    );
+    expect(result.ok && result.data).toMatchObject({
+      amountMinor: 1500,
+      currency: "JPY",
+      shares: [
+        { userId: A, amountMinor: 1000, inputValue: 1000 },
+        { userId: B, amountMinor: 500, inputValue: 500 },
+      ],
+    });
+  });
+
+  it("splits in the chosen currency", () => {
+    const result = parseExpenseForm(form({ amount: "100", currency: "USD" }), foreign);
+    expect(result.ok && result.data).toMatchObject({
+      amountMinor: 10000,
+      currency: "USD",
+      shares: [{ amountMinor: 3334 }, { amountMinor: 3333 }, { amountMinor: 3333 }],
+    });
+  });
+
+  it("checks decimals against the chosen currency", () => {
+    expect(errorsOf({ amount: "10.50", currency: "JPY" }, foreign).amount).toBe(
+      "too_many_decimals",
+    );
+    const values = { [valueField("exact", A)]: "10.5", [valueField("exact", B)]: "0" };
+    expect(
+      errorsOf(
+        { amount: "10", currency: "JPY", mode: "exact", participants: [A, B], values },
+        foreign,
+      ).values,
+    ).toEqual([A]);
+  });
+
+  it.each(["GBP", "usd", " USD", "XXX", "EURO"])(
+    "refuses the currency %j when it is not offered",
+    (currency) => {
+      expect(errorsOf({ currency }, foreign).currency).toBe("invalid");
+    },
+  );
+
+  it("offers only the home currency when the context says so", () => {
+    expect(errorsOf({ currency: "USD" }).currency).toBe("invalid");
+    expect(parseExpenseForm(form({ currency: "EUR" }), context).ok).toBe(true);
   });
 
   it.each(["", "2026-02-30", "1999-12-31", "2100-01-01", "19.12.2026"])(
@@ -263,17 +329,19 @@ describe("parseExpenseForm", () => {
     const result = parseExpenseForm(
       form({
         amount: "abc",
+        currency: "USD",
         mode: "exact",
         participants: [B],
         values: { [valueField("exact", B)]: "5" },
       }),
-      context,
+      foreign,
     );
     expect(result).toMatchObject({
       ok: false,
       values: {
         description: "Dinner",
         amount: "abc",
+        currency: "USD",
         spentOn: "2026-12-19",
         paidBy: A,
         mode: "exact",
@@ -317,6 +385,7 @@ describe("storedFormValues", () => {
     expect(values).toEqual({
       description: "Dinner",
       amount: "30.50",
+      currency: "EUR",
       spentOn: "2026-12-01",
       paidBy: B,
       mode: "even",
@@ -356,7 +425,10 @@ describe("storedFormValues", () => {
       { currency: "JPY", people: [A] },
     );
     expect(yen.amount).toBe("1500");
+    expect(yen.currency).toBe("JPY");
     expect(yen.values[valueField("exact", A)]).toBe("1500");
+    const yenAgain = parseExpenseForm(form(yen), foreign);
+    expect(yenAgain.ok && yenAgain.data).toMatchObject({ amountMinor: 1500, currency: "JPY" });
 
     const shares = [
       { userId: A, inputValue: 3334 },

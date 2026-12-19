@@ -27,6 +27,7 @@ export const valueField = (mode: ValueMode, userId: string) => `${mode}.${userId
 export type ExpenseFormValues = {
   description: string;
   amount: string;
+  currency: string;
   spentOn: string;
   paidBy: string;
   mode: string;
@@ -38,7 +39,10 @@ export type ExpenseFormValues = {
 /** Error codes per field; the form maps them to translated messages. */
 export type ExpenseFormErrors = {
   description?: "required" | "tooLong" | "controlCharacters";
-  amount?: AmountError;
+  /** `converted_*`: the amount converted into the home currency cannot be stored (`toHomeCurrency`). */
+  amount?: AmountError | "converted_zero" | "converted_too_large";
+  /** `unavailable`: no exchange rate for the currency on the expense date (set by the actions). */
+  currency?: "invalid" | "unavailable";
   spentOn?: "invalid";
   paidBy?: "invalid";
   mode?: "invalid";
@@ -51,13 +55,23 @@ export type ExpenseFormErrors = {
     | { code: "exact_sum"; differenceMinor: number };
 };
 
+/**
+ * A checked and split expense in the currency it was entered in: `amountMinor`, the share amounts
+ * and the exact parts are in `currency`. `toHomeCurrency` or `sameCurrency` (`conversion.ts`) turn
+ * it into what is stored.
+ */
+export type ExpenseEntry = ExpenseWrite & { currency: string };
+
 export type ExpenseFormResult =
-  | { ok: true; data: ExpenseWrite }
+  // `values` on success too: a later step (the conversion) can still refuse the entry.
+  | { ok: true; data: ExpenseEntry; values: ExpenseFormValues }
   | { ok: false; errors: ExpenseFormErrors; values: ExpenseFormValues };
 
 export type ExpenseFormContext = {
-  /** The group's currency: amounts have at most its minor digits. */
+  /** The group's home currency, used when the form posts no currency. */
   currency: string;
+  /** The currencies an expense may be entered in; amounts have at most the chosen one's digits. */
+  currencies: readonly string[];
   /** Current members in join order (`listMembers`). */
   memberIds: readonly string[];
   /** Others allowed as payer or participant (people already on an edited expense). */
@@ -118,6 +132,7 @@ function readValues(form: FormData): ExpenseFormValues {
   return {
     description: text("description"),
     amount: text("amount"),
+    currency: text("currency"),
     spentOn: text("spentOn"),
     paidBy: text("paidBy"),
     mode: text("mode"),
@@ -141,8 +156,9 @@ export type StoredExpenseInput = {
 
 /**
  * The form values that show a stored expense again: the amount and each participant's value for
- * the stored mode as plain decimals (`parseExpenseForm` reads them back to the same numbers).
- * Shares start at 1 for every person in `people`, as on a new expense.
+ * the stored mode as plain decimals in `currency`, the currency the expense was entered in
+ * (`parseExpenseForm` reads them back to the same numbers). Shares start at 1 for every person in
+ * `people`, as on a new expense.
  */
 export function storedFormValues(
   expense: StoredExpenseInput,
@@ -165,6 +181,7 @@ export function storedFormValues(
   return {
     description: expense.description,
     amount: minorToDecimal(expense.amountMinor, digits),
+    currency,
     spentOn: expense.spentOn,
     paidBy: expense.paidBy,
     mode,
@@ -174,10 +191,11 @@ export function storedFormValues(
 }
 
 /**
- * Checks the expense form against the group: the payer and every participant must be allowed
- * (`memberIds`, `formerIds`), each participant's value must fit the split mode, and the split must
- * add up. Participants are put in join order before splitting, so leftover cents follow the rule
- * in `splitExpense`.
+ * Checks the expense form against the group: the currency must be one of `currencies` (no currency
+ * posted means the home currency), the payer and every participant must be allowed (`memberIds`,
+ * `formerIds`), each participant's value must fit the split mode, and the split must add up. The
+ * amount and exact parts are read and split in the chosen currency. Participants are put in join
+ * order before splitting, so leftover cents follow the rule in `splitExpense`.
  */
 export function parseExpenseForm(form: FormData, context: ExpenseFormContext): ExpenseFormResult {
   const values = readValues(form);
@@ -190,7 +208,12 @@ export function parseExpenseForm(form: FormData, context: ExpenseFormContext): E
     errors.description =
       message === "tooLong" || message === "controlCharacters" ? message : "required";
   }
-  const amount = parseAmount(values.amount, context.currency);
+  const posted = values.currency === "" ? context.currency : values.currency;
+  const currencyOk = context.currencies.includes(posted);
+  if (!currencyOk) errors.currency = "invalid";
+  // An unknown currency is refused above; the amounts are still checked, with the home currency's digits.
+  const currency = currencyOk ? posted : context.currency;
+  const amount = parseAmount(values.amount, currency);
   if (!amount.ok) errors.amount = amount.error;
   if (!spentOnSchema.safeParse(values.spentOn).success) errors.spentOn = "invalid";
   if (!allowed.has(values.paidBy)) errors.paidBy = "invalid";
@@ -211,11 +234,7 @@ export function parseExpenseForm(form: FormData, context: ExpenseFormContext): E
         participants.push({ userId });
         continue;
       }
-      const value = parseValue(
-        mode,
-        values.values[valueField(mode, userId)] ?? "",
-        context.currency,
-      );
+      const value = parseValue(mode, values.values[valueField(mode, userId)] ?? "", currency);
       if (value === null) invalid.push(userId);
       else participants.push({ userId, value });
     }
@@ -240,6 +259,7 @@ export function parseExpenseForm(form: FormData, context: ExpenseFormContext): E
     data: {
       description: description.data,
       amountMinor: amount.amountMinor,
+      currency,
       spentOn: values.spentOn,
       paidBy: values.paidBy,
       splitMode: mode,
@@ -248,5 +268,6 @@ export function parseExpenseForm(form: FormData, context: ExpenseFormContext): E
         inputValue: inputs.get(share.userId) ?? null,
       })),
     },
+    values,
   };
 }

@@ -1,7 +1,10 @@
 // Pure shapes and checks for storing expenses; the queries in `queries.ts` use them.
 import { z } from "zod";
 import { MAX_AMOUNT_MINOR } from "@/lib/money";
+import { isRate } from "@/lib/rates/convert";
+import { isIsoDate } from "@/lib/rates/ecb-feed";
 import type { BalanceExpense } from "./balances";
+import type { ConvertedExpense } from "./conversion";
 import type { SplitMode } from "./split";
 
 const expenseIdSchema = z.uuid();
@@ -54,6 +57,35 @@ export function assertStorableExpense(input: ExpenseWrite): void {
     shares.reduce((sum, s) => sum + s.amountMinor, 0) === amountMinor;
   if (!ok) throw new Error("Expense is not storable");
 }
+
+/**
+ * Guards what the database stores about a conversion: the total is in the group's home currency,
+ * the amount as entered is in range, both rates are positive decimals and their day is not after
+ * the expense date; an expense entered in the home currency is unconverted (same amount, rates 1).
+ * A failure is a programming error; the message is fixed.
+ */
+export function assertStorableConversion(input: ConvertedExpense, homeCurrency: string): void {
+  const { original } = input;
+  const unconverted =
+    original.amountMinor === input.amountMinor &&
+    isOne(original.fromPerEur) &&
+    isOne(original.toPerEur);
+  const ok =
+    input.currency === homeCurrency &&
+    Number.isSafeInteger(original.amountMinor) &&
+    original.amountMinor >= 1 &&
+    original.amountMinor <= MAX_AMOUNT_MINOR &&
+    CURRENCY_CODE.test(original.currency) &&
+    isRate(original.fromPerEur) &&
+    isRate(original.toPerEur) &&
+    isIsoDate(original.rateDate) &&
+    original.rateDate <= input.spentOn &&
+    (original.currency !== homeCurrency || unconverted);
+  if (!ok) throw new Error("Expense conversion is not storable");
+}
+
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+const isOne = (rate: string) => /^0*1(\.0*)?$/.test(rate);
 
 /** One row of an expense share joined with its expense, as `listGroupShares` reads it. */
 export type ShareRow = {

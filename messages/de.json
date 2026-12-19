@@ -39,7 +39,8 @@
       "edit": "Bearbeiten",
       "editLabel": "{description} bearbeiten",
       "delete": "Löschen",
-      "deleteLabel": "{description} löschen"
+      "deleteLabel": "{description} löschen",
+      "rateOf": "Kurs vom {date}"
     },
     "payments": {
       "title": "Zahlungen",
@@ -114,6 +115,8 @@
   "ExpenseForm": {
     "description": "Beschreibung",
     "amount": "Betrag ({currency})",
+    "currency": "Währung",
+    "currencyHint": "Andere Währungen werden zum EZB-Kurs vom Datum der Ausgabe in {home} umgerechnet.",
     "date": "Datum",
     "paidBy": "Bezahlt von",
     "mode": {
@@ -142,7 +145,13 @@
         "invalid": "Gib einen Betrag ein, z. B. 12,50.",
         "too_many_decimals": "Verwende {digits, plural, =0 {keine Nachkommastellen} one {höchstens # Nachkommastelle} other {höchstens # Nachkommastellen}}.",
         "not_positive": "Gib einen Betrag über 0 ein.",
-        "too_large": "Der Betrag ist zu groß."
+        "too_large": "Der Betrag ist zu groß.",
+        "converted_zero": "In {home} umgerechnet ist der Betrag 0. Gib einen größeren Betrag ein.",
+        "converted_too_large": "In {home} umgerechnet ist der Betrag zu groß."
+      },
+      "currency": {
+        "invalid": "Wähle eine Währung aus der Liste.",
+        "unavailable": "Für {currency} am {date} ist noch kein Wechselkurs verfügbar. Versuche es später erneut oder gib den Betrag in {home} ein."
       },
       "date": "Gib ein Datum zwischen 2000 und 2099 ein.",
       "paidBy": "Wähle ein Mitglied der Gruppe.",

@@ -20,6 +20,7 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 - `src/lib/groups/`: groups, the membership gate, invites, leaving and removal; `src/lib/currencies.ts`: ISO 4217 codes and labels.
 - `src/lib/money.ts`: parsing and formatting amounts and percentages; `src/lib/expenses/`: splits, balances,
   expense queries, actions and the form check (see Money and Expenses and splitting).
+- `src/lib/rates/`: ECB exchange rates, exact conversion and the rate cache (see Currencies and rates).
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher. Unit tests sit next to the code as `*.test.ts`. Import from `src/` with `@/`.
 
 ## Commands
@@ -59,7 +60,7 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 
 - Tables live in `src/db/schema.ts`: `users`, `login_tokens`, `sessions`, `login_requests`, `groups`,
   `group_members`, `group_invites`, `expenses`, `expense_shares`, `expense_activity`, `payments`,
-  `payment_activity` so far. Ids are
+  `payment_activity`, `exchange_rates` so far. Ids are
   `uuid` with `defaultRandom()`, times are `timestamp with time zone`. Change the schema, run
   `npm run db:generate` and commit the SQL in `drizzle/` with the schema change.
   Never edit or delete an applied migration; add a new one.
@@ -70,8 +71,10 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   `.env.local`, `.env`. Put a custom `DATABASE_URL` in `.env.local` or `.env`. Docker Compose reads `DB_PORT`
   only from `.env` or the shell, never from `.env.local`, so a custom `DB_PORT` goes in `.env`.
 - `scripts/seed.ts` (nothing to seed in M0) must stay safe to run twice once it inserts data.
-- Expenses: `expenses` (amount in minor units, `currency`, `spent_on` date, `paid_by`, `split_mode`),
-  `expense_shares` (each participant's computed `amount_minor` plus the `input_value` entered for the mode, so
+- Expenses: `expenses` (amount in minor units and `currency`, always the group's home currency; `spent_on`
+  date, `paid_by`, `split_mode`; the amount as entered in `original_amount_minor` and `original_currency`, and
+  the conversion in `rate_date`, `from_per_eur` and `to_per_eur`: for a home-currency expense the same amount,
+  rates `1` and `rate_date = spent_on`), `expense_shares` (each participant's computed `amount_minor` plus the `input_value` entered for the mode, so
   edits show it again) and `expense_activity` (added/edited/deleted with a snapshot of description and amount).
   Balances are never stored; compute them from expenses and shares. All access goes through
   `src/lib/expenses/queries.ts` (server only, every function takes a `GroupAccess`; an expense id that is
@@ -86,6 +89,8 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   and owed entirely by the receiver (`paymentAsExpense`); `groupBalanceMap` adds them on read. Parties a
   form offers: `listPaymentParties(access, keep?)` (`balance-queries.ts`): current members, then former
   members with a balance other than zero, then the parties of an edited payment.
+- Exchange rates: `exchange_rates` (`rate_date`, `currency`, `per_eur` numeric; primary key `(rate_date,
+currency)`), a cache of ECB days, only written and read by `src/lib/rates/queries.ts`.
 
 ## Auth
 
@@ -216,8 +221,12 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 - Callers put participants in join order with `inJoinOrder(userIds, memberIds)` (split.ts) before splitting.
 - One definition each: the amount limit is `MAX_AMOUNT_MINOR` (money.ts) and the modes are `SPLIT_MODES` /
   `SplitMode` (split.ts); `src/db/schema.ts` imports both for its checks.
-- Show money with `formatMoney(amountMinor, currency, locale)` (money.ts): it hands `Intl.NumberFormat` an
-  exact decimal string. A `spent_on` date is formatted with `timeZone: "UTC"` so no zone shifts the day.
+- Show money with `formatMoney(amountMinor, currency, locale, display?)` (money.ts): it hands
+  `Intl.NumberFormat` an exact decimal string; `"code"` shows "USD 100.00" where a symbol would be ambiguous.
+  A `spent_on` date is formatted with `timeZone: "UTC"` so no zone shifts the day.
+- Conversion between currencies happens only in `convertMinor` (`src/lib/rates/convert.ts`): `BigInt` on the
+  decimal rate strings, rounded once, half away from zero. `splitProportional` (split.ts) is the leftover rule
+  for weights; `splitExpense` uses it. See Currencies and rates.
 
 ## Expenses and splitting
 
@@ -249,6 +258,39 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   user from the open group page. Edit and delete links have accessible names "Edit <description>" and
   "Delete <description>". `e2e/expenses.spec.ts` covers adding, editing, deleting, the activity feed and 404s;
   `e2e/balances.spec.ts` covers balances, former members and leaving with a balance.
+- Currency: the form has a currency select (`expenseCurrencies(home)`: the ECB list plus a home currency the
+  ECB does not publish; default the home currency). `parseExpenseForm` checks and splits in the chosen
+  currency (exact parts in it too); the actions then store it through `planConversion` (`conversion.ts`,
+  pure): `same` (home currency, `sameCurrency`, no rate), `keep` (edit with unchanged original amount,
+  currency and date: the stored rates and converted total, only the split is redone), `unavailable` (a
+  currency the ECB does not publish; no lookup) or `lookup` (`findRate`, then `convertWithRates`). No rate →
+  `currency: "unavailable"`; a converted total of 0 or above the limit → `amount: "converted_zero"` /
+  `"converted_too_large"`; nothing is saved. The edit page shows the original amount and currency.
+- The expense list shows the home amount, the original for a foreign expense ("€93.42 (USD 100.00)") and
+  "rate of <date>" when `rate_date` is not `spent_on`. The activity feed keeps the home-currency snapshot.
+
+## Currencies and rates
+
+- `src/lib/rates/` (pure unless noted): `ECB_CURRENCIES` and `expenseCurrencies` (`ecb-currencies.ts`; no BGN,
+  the ECB stopped publishing it in 2026), `parseEcbXml` (`ecb-feed.ts`; rates stay decimal strings),
+  `convertMinor` (`convert.ts`), `rateOnOrBefore` (`lookup.ts`, the last earlier rate for weekends and
+  holidays), `decideLookup`, `answersFresh` and `fetchSince` (`cache-decision.ts`), the `RateSource`s
+  (`source.ts`: the ECB 90-day or full-history file over HTTPS with a timeout, or the file named by
+  `ECB_RATES_FILE`) and `findRate({ from, to, date })` (`queries.ts`, server only).
+- Conversion rule: `amount × toPerEur / fromPerEur`, scaled by the difference in minor digits, computed with
+  `BigInt` and rounded once, half away from zero (`docs/product.md`). Expenses store both per-EUR rates and
+  the rate date, so a stored conversion is never recomputed. Home shares split the converted total in
+  proportion to the shares in the original currency (`toHomeCurrency`, `splitProportional`), so they add up.
+- `findRate` reads the cache; when it lacks a side on the latest day on or before the date, or does not reach
+  the date, it fetches (at most once per feed every 10 minutes per process; a request the cache cannot
+  answer that finds a fetch running waits for it and decides again), stores every day of the downloaded file
+  in one transaction (so earlier dates in it need no second fetch) and reads again.
+  Fetch errors are logged and the cache answers if it can. Call it only when both currencies are EUR or in
+  `ECB_CURRENCIES` (`planConversion` does).
+- Tests never touch the network. E2E sets `ECB_RATES_FILE` to the recorded feed
+  `src/lib/rates/fixtures/eurofxref-hist-sample.xml` (2026-11-30 to 2026-12-18) in `playwright.config.ts`;
+  use dates in that range. `e2e/currencies.spec.ts` covers conversion, editing, the weekend rate, home
+  currency and a currency without a rate.
 
 ## Settling up
 

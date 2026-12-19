@@ -25,6 +25,12 @@ describe("formatMoney", () => {
   // Intl puts a no-break space between number and symbol in German.
   const plain = (text: string) => text.replace(/\s/g, " ");
 
+  it("shows the ISO code instead of the symbol on request", () => {
+    expect(plain(formatMoney(10000, "USD", "en", "code"))).toBe("USD 100.00");
+    expect(plain(formatMoney(10000, "USD", "de", "code"))).toBe("100,00 USD");
+    expect(plain(formatMoney(100, "JPY", "en", "code"))).toBe("JPY 100");
+  });
+
   it.each([
     [123450, "EUR", "en", "€1,234.50"],
     [123450, "EUR", "de", "1.234,50 €"],

@@ -150,25 +150,52 @@ function fail(error: SplitError): SplitResult {
 }
 
 /**
- * The largest-remainder method on integers. Weights are at most 10000 and amounts at most 1e9, so
- * `amount × weight` stays far below 2^53 and `%` and `/` below are exact.
+ * Splits `totalMinor` in proportion to `weights`; the integer parts always add up to the total.
+ * The rule of `splitExpense`: each part is the floor of total × weight ÷ sum of weights, then the
+ * leftover minor units go one each to the largest remainders, equal remainders in the given order.
+ * A weight of 0 always gets 0. Computed with `BigInt`, so large totals and weights (such as exact
+ * parts of up to `MAX_AMOUNT_MINOR` used as weights) stay exact.
+ *
+ * Throws a fixed error unless the total is a whole number of at least 0 and the weights are whole
+ * numbers of at least 0, at least one above 0: callers check their input first.
  */
+export function splitProportional(totalMinor: number, weights: readonly number[]): number[] {
+  const valid =
+    Number.isSafeInteger(totalMinor) &&
+    totalMinor >= 0 &&
+    weights.every((weight) => Number.isSafeInteger(weight) && weight >= 0) &&
+    weights.some((weight) => weight > 0);
+  if (!valid) throw new Error("Cannot split in proportion");
+
+  const total = BigInt(totalMinor);
+  const totalWeight = weights.reduce((sum, weight) => sum + BigInt(weight), 0n);
+  const parts = weights.map((weight, index) => {
+    const product = total * BigInt(weight);
+    return { index, amount: product / totalWeight, remainder: product % totalWeight };
+  });
+  let leftover = total - parts.reduce((sum, part) => sum + part.amount, 0n);
+  const order = [...parts].sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+  );
+  for (const part of order) {
+    if (leftover === 0n) break;
+    part.amount += 1n;
+    leftover -= 1n;
+  }
+  return parts.map((part) => Number(part.amount));
+}
+
+/** `splitProportional` with each participant's weight. */
 function distribute(
   amountMinor: number,
   weighted: readonly { userId: string; weight: number }[],
 ): SplitResult {
-  const totalWeight = weighted.reduce((sum, { weight }) => sum + weight, 0);
-  const parts = weighted.map(({ userId, weight }, index) => {
-    const product = amountMinor * weight;
-    const remainder = product % totalWeight;
-    return { userId, index, amountMinor: (product - remainder) / totalWeight, remainder };
-  });
-  let leftover = amountMinor - parts.reduce((sum, part) => sum + part.amountMinor, 0);
-  const order = [...parts].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-  for (const part of order) {
-    if (leftover === 0) break;
-    part.amountMinor += 1;
-    leftover -= 1;
-  }
-  return { ok: true, shares: parts.map(({ userId, amountMinor }) => ({ userId, amountMinor })) };
+  const parts = splitProportional(
+    amountMinor,
+    weighted.map(({ weight }) => weight),
+  );
+  return {
+    ok: true,
+    shares: weighted.map(({ userId }, index) => ({ userId, amountMinor: parts[index] ?? 0 })),
+  };
 }

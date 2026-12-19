@@ -112,10 +112,19 @@ export default async function GroupPage({ params, searchParams }: Props) {
                 <span className="font-medium break-words">{expense.description}</span>
                 <span className="tabular-nums">
                   {formatMoney(expense.amountMinor, expense.currency, locale)}
+                  {expense.original.currency !== expense.currency &&
+                    ` (${formatMoney(expense.original.amountMinor, expense.original.currency, locale, "code")})`}
                 </span>
                 <span className="text-muted-foreground text-sm">
                   {spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}
                 </span>
+                {expense.original.rateDate !== expense.spentOn && (
+                  <span className="text-muted-foreground text-sm">
+                    {t("expenses.rateOf", {
+                      date: spentOn.format(new Date(`${expense.original.rateDate}T00:00:00Z`)),
+                    })}
+                  </span>
+                )}
                 <span className="text-muted-foreground text-sm break-all">
                   {t("expenses.paidBy", { email: expense.payerEmail })}
                 </span>
