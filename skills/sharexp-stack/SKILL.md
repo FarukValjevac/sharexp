@@ -16,7 +16,9 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 - `src/db/`: `client.ts` (one pool per process, `db`, `pingDb`), `schema.ts` (tables), `url.ts`, `load-env.ts`.
 - `drizzle/`: generated SQL migrations and `meta/`. `scripts/seed.ts`: seed data.
 - `src/i18n/`: `locales.ts`, `request.ts` (next-intl config), `actions.ts` (`setLocale`). `messages/en.json`, `de.json`.
-- `e2e/`: Playwright specs. Unit tests sit next to the code as `*.test.ts`. Import from `src/` with `@/`.
+- `src/lib/mail.ts`: `sendMail` (server only); `src/lib/mail-config.ts`: `mailConfig`, `appUrl` from the env.
+- `src/lib/groups/`: groups, the membership gate, invites, leaving and removal; `src/lib/currencies.ts`: ISO 4217 codes and labels.
+- `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher. Unit tests sit next to the code as `*.test.ts`. Import from `src/` with `@/`.
 
 ## Commands
 
@@ -27,7 +29,7 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 | Unit tests                  | `npm run test` (one file: `npx vitest run <path>`)        |
 | Lint / fix formatting       | `npm run lint` / `npm run format`                         |
 | Types                       | `npm run typecheck`                                       |
-| Postgres up / stop          | `npm run db:up` / `npm run db:down`                       |
+| Postgres + Mailpit up/stop  | `npm run db:up` / `npm run db:down`                       |
 | New migration from schema   | `npm run db:generate`                                     |
 | Apply migrations / seed     | `npm run db:migrate` / `npm run db:seed`                  |
 | End-to-end                  | `npm run db:up && npm run db:migrate && npm run test:e2e` |
@@ -43,14 +45,21 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   (`route.ts`) are for HTTP callers outside the UI: health checks and webhooks.
 - Server actions and route handlers are public endpoints: treat every argument as `unknown`, validate it, check
   the user's rights, and throw fixed error messages (never echo the raw input).
-- Validation uses zod schemas at every boundary (form data, action arguments, request bodies). zod is not
-  installed yet; M0's only input (`setLocale`) uses a type guard. Add zod with the first M1 form, then use it.
+- Validation uses zod (v4, `import { z } from "zod"`) at every boundary (form data, action arguments, request
+  bodies): `safeParse`, then work with the parsed data only. Reuse shared schemas such as `emailSchema` in
+  `src/lib/auth/email.ts`. (`setLocale` from M0 still uses a type guard.)
+- Modules that touch the database, cookies or secrets start with `import "server-only"` (the `server-only`
+  package), so a client component importing them fails the build. Keep the decisions they make in pure
+  files beside them (no `server-only`, no `@/db/client`) and unit-test those; see `src/lib/auth/`.
 - Responses that must never be cached: `export const dynamic = "force-dynamic"` and `cache-control: no-store`.
 
 ## Database
 
-- Tables live in `src/db/schema.ts` (empty in M0). Change the schema, run `npm run db:generate` and commit the
-  SQL in `drizzle/` with the schema change. Never edit or delete an applied migration; add a new one.
+- Tables live in `src/db/schema.ts`: `users`, `login_tokens`, `sessions`, `login_requests`, `groups`,
+  `group_members`, `group_invites` so far. Ids are
+  `uuid` with `defaultRandom()`, times are `timestamp with time zone`. Change the schema, run
+  `npm run db:generate` and commit the SQL in `drizzle/` with the schema change.
+  Never edit or delete an applied migration; add a new one.
 - Apply with `npm run db:migrate`. Query only through Drizzle (`db` from `@/db/client`); raw SQL only via the
   `sql` template tag, never by string concatenation.
 - Config: `DATABASE_URL` and `DB_PORT` (host port 5433) are named in `.env.example`. `dev`, `db:migrate` and
@@ -58,6 +67,103 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   `.env.local`, `.env`. Put a custom `DATABASE_URL` in `.env.local` or `.env`. Docker Compose reads `DB_PORT`
   only from `.env` or the shell, never from `.env.local`, so a custom `DB_PORT` goes in `.env`.
 - `scripts/seed.ts` (nothing to seed in M0) must stay safe to run twice once it inserts data.
+
+## Auth
+
+- Own magic-link auth in `src/lib/auth/`, no auth library. Tokens are 32 random bytes (base64url); the database
+  stores only their SHA-256 hash (`tokens.ts`). Sign-in links last 15 minutes and work once; sessions last 30 days.
+- Server-only: `login-tokens.ts` (`createLoginToken`, `consumeLoginToken`), `login-requests.ts`
+  (`recordLoginRequest`: 5 links per email, 30 per IP in 15 minutes), `session.ts` (`findOrCreateUser`,
+  `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`).
+- Pure and unit-tested: `tokens.ts`, `rate-limit.ts`, `safe-next.ts` (`safeNextPath`, `signInPath`),
+  `session-cookie.ts` (`httpOnly`, `sameSite=lax`, `path=/`, `secure` in production), `email.ts`.
+- A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
+- UI: `/sign-in` (form, keeps a safe `?next=`), `/sign-in/check-email`, `/sign-in/verify?token=` (confirm
+  page with a POST "Sign in" button, so mail scanners that open the link do not use it up; errors at
+  `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`.
+  The request logic is pure in `sign-in-request.ts` (never looks up accounts, so known and unknown
+  addresses get the same answer). `SiteHeader` in the root layout shows the email and "Sign out".
+- Pages that need a user call `requireUser(path)`; server actions call `getCurrentUser()` and fail if null.
+- Client IP for the per-IP limit comes from `clientIpKey` (`client-ip.ts`). Next.js passes a client-sent
+  `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` (a proxy in front appends the real
+  address; the rightmost entry is used). Without it all requests share one key, i.e. the 30-per-IP limit
+  applies to the whole app: a deployment sets `TRUST_PROXY=1` behind its proxy.
+- `verifySignIn` ends the browser's current session before it starts the new one.
+- E2E: import `test`, `expect` from `e2e/auth.ts` (each test gets its own `X-Forwarded-For`; the e2e
+  server runs with `TRUST_PROXY=1`), sign in with `signIn(page, uniqueEmail())`. A second user gets
+  `browser.newContext({ extraHTTPHeaders })` (the fixture value) and signs in there.
+
+## Groups and membership
+
+- Only members see a group. Every group page, server action and route handler loads the group only through
+  `requireMembership(groupId)` from `@/lib/groups/membership`; never query `groups` by an id from the
+  request yourself. It takes the raw id (`unknown`), sends signed-out visitors to sign-in, and calls
+  `notFound()` for a malformed id, an unknown group and a non-member alike, so outsiders get the same 404
+  and cannot tell whether a group exists. It returns `{ user, group, role }` (`role`: `creator` | `member`).
+- The decision is pure and unit-tested in `access.ts` (`isGroupId`, `decideMembership`): membership rows
+  decide, being the creator alone grants nothing. Queries that need a checked group take the
+  `GroupAccess` value (`listMembers(access)` in `queries.ts`).
+- `groups.created_by` records the creator, who becomes the first member in the same transaction
+  (`insertGroup`). Members are shown by email; the creator is marked.
+- Names: trimmed, 1 to 80 characters (code points; a database check matches). Home currency: an ISO 4217
+  code from `Intl.supportedValuesOf("currency")` (`src/lib/currencies.ts`, no hand-kept list), default
+  EUR, shown as "EUR – Euro" in the active locale. `createGroup` validates with `parseNewGroup` (zod).
+- Forms with `useActionState`: React resets the form after the action; a `select` returns to the option it
+  was mounted with, so remount it with the submitted value (`key`), see `new-group-form.tsx`.
+- Free-text fields reject control characters (NUL cannot be stored in Postgres `text`) with a translated
+  field error; see `groupNameSchema`.
+
+## Invites
+
+- Table `group_invites`: the token is stored as is (32 random bytes, base64url, unique) so members can show
+  the link again; it grants membership of that one group, never a sign-in. A partial unique index keeps one
+  active (not revoked) invite per group. `insertGroup` creates it; `getInviteToken(access)` creates one
+  lazily for groups that have none.
+- Rules (`docs/product.md`): any member sees and copies the link; only the creator revokes it
+  (`canRevokeInvite`), which makes a new one; a removed member may rejoin with the current link.
+- Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown or revoked →
+  not valid; signed out → sign in with `next=/invite/<token>`; member → group page; otherwise join).
+  Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and inserts the member
+  with `on conflict do nothing`, so joining twice is harmless and a concurrent revoke wins.
+- `/invite/[token]` shows a POST "Join <group>" button (`acceptInvite`), so link previews never join anyone.
+  `revokeInviteLink` goes through `requireMembership`, then the creator check. Pages showing a token set
+  `referrer: "no-referrer"`. Absolute links are built from `appUrl()`, never from request headers.
+- Copying uses `CopyButton` (`src/components/copy-button.tsx`): a translated label and a `role="status"`
+  region that announces "Copied" (or a hint to copy by hand). Show the link as text too (readonly input).
+- E2E: `createGroup(page, name)` and `inviteLink(page)` in `e2e/groups.ts`. Reading the clipboard needs
+  `context.grantPermissions(["clipboard-read", "clipboard-write"])`.
+
+## Leaving and removal
+
+- `canLeaveGroup(access)` in `src/lib/groups/leave.ts` is the one place that decides whether a member may
+  leave. The group page, `/groups/[id]/leave` and `leaveGroup` all ask it. The creator cannot leave (the page
+  says so and shows no leave button); everyone else may. The "settle up before leaving" rule from
+  `docs/product.md` (a balance other than zero blocks leaving) goes there as another refusal reason once
+  balances exist; never check it anywhere else.
+- `canRemoveMember(access, userId)`: only the creator, never themselves. `deleteMembership` never deletes the
+  creator's row and reports whether a row was deleted; `removeMember` answers 404 when the id is not a member.
+- Removal ends access at once, because every page and action goes through `requireMembership`, which reads the
+  membership row. A removed member can rejoin only through the current invite link.
+- Both need a confirm step: a plain page with one destructive button (POST) and a "Back to the group" link
+  (`/groups/[id]/leave`, `/groups/[id]/members/[userId]/remove`). No dialog, no JavaScript needed.
+- E2E: a hand-made action request takes the fields of a rendered form (`new FormData(form)`) and posts them
+  with `page.request.post(path, { multipart, headers: { origin } })`. Without a matching `Origin` header Next
+  rejects the request before the action runs, so always pair the refused request with one that succeeds. Pages
+  with `referrer: "no-referrer"` send `Origin: null` on form posts.
+
+## Mail
+
+- Send mail only through `sendMail({ to, subject, text, html? })` from `@/lib/mail` (marked `server-only`; it
+  reads `SMTP_URL` and `MAIL_FROM` once per process). Build links in mails from `appUrl()` (`APP_URL`), never
+  from request headers. The transport uses explicit timeouts (`SMTP_TIMEOUTS` in `mail-config.ts`).
+- A real SMTP server must use TLS: `smtps://...:465` or `smtp://...:587?requireTLS=true`. Plain `smtp://` with
+  credentials sends them in clear text when the server does not offer STARTTLS.
+- Locally `SMTP_URL` defaults to Mailpit (`smtp://localhost:1025`), started with Postgres by `npm run db:up`. Its
+  web UI and API are on http://localhost:8025. Host ports: `MAIL_SMTP_PORT`, `MAIL_UI_PORT` (bound to 127.0.0.1,
+  read from `.env` or the shell like `DB_PORT`). All names are in `.env.example`.
+- E2E: read mail with `latestLinkFor(email)` and clean up with `deleteMessagesFor(email)` from `e2e/mail.ts`
+  (Mailpit API at `MAILPIT_URL`). Use a unique `<uuid>@example.test` per test; never delete all messages.
+  `playwright.config.ts` sets `APP_URL` to the e2e server.
 
 ## Money
 
@@ -92,7 +198,7 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 
 ## Playwright
 
-- Specs in `e2e/*.spec.ts`, Chromium only. `npm run test:e2e` runs a production build on `E2E_PORT` (default 3947) but does not start Postgres: run `npm run db:up` and `npm run db:migrate` first. That build does not read
+- Specs in `e2e/*.spec.ts`, Chromium only. `npm run test:e2e` runs a production build on `E2E_PORT` (default 3947) but does not start Postgres or Mailpit: run `npm run db:up` and `npm run db:migrate` first. That build does not read
   `.env.development*` while `db:migrate` does, so a custom `DATABASE_URL` belongs in `.env.local` or `.env`.
 - Locate by role and accessible name (`getByRole("button", { name: "Dark mode" })`), then by text; CSS selectors
   or test ids only when nothing else works. Use web-first `expect(...)` assertions, never fixed waits.

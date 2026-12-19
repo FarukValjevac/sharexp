@@ -4,7 +4,120 @@
   },
   "Home": {
     "tagline": "Share expenses with your group.",
-    "comingSoon": "Coming soon."
+    "signInInvite": "Sign in with your email to start sharing expenses.",
+    "signIn": "Sign in",
+    "yourGroups": "Your groups",
+    "noGroups": "You are not in a group yet. Create one to start sharing expenses.",
+    "newGroup": "New group"
+  },
+  "NewGroup": {
+    "title": "New group",
+    "nameLabel": "Name",
+    "nameHint": "Up to 80 characters, e.g. “Flat” or “Trip to Rome”.",
+    "currencyLabel": "Home currency",
+    "currencyHint": "The currency the group settles up in.",
+    "submit": "Create group",
+    "cancel": "Cancel",
+    "error": {
+      "required": "Enter a name.",
+      "tooLong": "The name can be at most 80 characters long.",
+      "controlCharacters": "The name cannot contain line breaks, tabs or other control characters.",
+      "invalid": "Choose a currency from the list."
+    }
+  },
+  "Group": {
+    "currency": "Home currency: {currency}",
+    "members": "Members",
+    "creator": "Creator",
+    "you": "you",
+    "allGroups": "All groups",
+    "invite": {
+      "title": "Invite people",
+      "intro": "Anyone with this link can join the group after signing in.",
+      "linkLabel": "Invite link",
+      "copy": "Copy link",
+      "revoke": "Revoke link",
+      "revokeHint": "Revoking stops the current link from working and makes a new one.",
+      "creatorRevokes": "Only the creator of the group can revoke the link."
+    },
+    "remove": {
+      "action": "Remove",
+      "label": "Remove {email}"
+    },
+    "leave": {
+      "title": "Leave the group",
+      "action": "Leave group",
+      "refused": {
+        "creator": "You created this group, so you cannot leave it."
+      }
+    }
+  },
+  "LeaveGroup": {
+    "title": "Leave {group}?",
+    "body": "The group disappears from your list and you can no longer open it. To come back, you need a current invite link.",
+    "confirm": "Leave group",
+    "cancel": "Back to the group",
+    "refusedTitle": "You cannot leave {group}",
+    "refused": {
+      "creator": "You created this group, so you cannot leave it."
+    }
+  },
+  "RemoveMember": {
+    "title": "Remove {email} from {group}?",
+    "body": "They lose access to the group at once. They can only come back through a current invite link; revoke the link to stop that.",
+    "confirm": "Remove member",
+    "cancel": "Back to the group"
+  },
+  "CopyButton": {
+    "copied": "Copied",
+    "failed": "Could not copy. Select the link and copy it by hand."
+  },
+  "Invite": {
+    "title": "Group invite",
+    "joinTitle": "Invitation to {group}",
+    "joinIntro": "You were invited to share expenses in this group. Its members will see your email address.",
+    "join": "Join {group}",
+    "invalidTitle": "This invite link is not valid",
+    "invalidBody": "The link was revoked or is incomplete. Ask a member of the group for the current link.",
+    "home": "Go to the start page"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "body": "This page does not exist or you do not have access to it.",
+    "home": "Go to the start page"
+  },
+  "Header": {
+    "signedInAs": "Signed in as",
+    "signOut": "Sign out"
+  },
+  "SignIn": {
+    "title": "Sign in",
+    "intro": "Enter your email and we will send you a link to sign in. No password needed.",
+    "emailLabel": "Email",
+    "submit": "Send sign-in link",
+    "errorInvalid": "Enter a valid email address.",
+    "errorLimited": "Too many sign-in links were requested. Try again later."
+  },
+  "CheckEmail": {
+    "title": "Check your email",
+    "body": "If the address is valid, a sign-in link is on its way. Open it on this device to sign in.",
+    "hint": "The link works once and expires after 15 minutes."
+  },
+  "Verify": {
+    "title": "Sign in to sharexp",
+    "intro": "Confirm to finish signing in.",
+    "submit": "Sign in",
+    "invalidTitle": "This sign-in link does not work",
+    "reason": {
+      "used": "The link was already used. Each link works only once.",
+      "expired": "The link has expired. Links work for 15 minutes.",
+      "unknown": "The link is not valid. Copy the whole link from the mail, or request a new one."
+    },
+    "requestNew": "Request a new link"
+  },
+  "SignInMail": {
+    "subject": "Your sign-in link for sharexp",
+    "text": "Open this link to sign in to sharexp:\n\n{link}\n\nThe link works once and expires in {minutes} minutes. If you did not ask for it, you can ignore this mail."
   },
   "LanguageSwitcher": {
     "label": "Switch language to Deutsch",

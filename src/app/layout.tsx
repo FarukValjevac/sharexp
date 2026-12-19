@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { SiteHeader } from "@/components/site-header";
 import { pageTitle } from "@/lib/site";
 import "./globals.css";
 
@@ -24,7 +25,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             enableSystem
             disableTransitionOnChange
           >
-            {children}
+            <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-6">
+              <SiteHeader />
+              {children}
+            </div>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

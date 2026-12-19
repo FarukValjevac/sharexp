@@ -15,5 +15,17 @@ services:
       timeout: 3s
       retries: 15
 
+  # Local mail catcher: the app sends over SMTP, the web UI and HTTP API show what arrived.
+  mail:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "127.0.0.1:${MAIL_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   db-data:

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Postgres must be up before the run (`npm run db:up`); the web server below only builds and starts Next.
+// Postgres and the mail catcher must be up before the run (`npm run db:up`); the web server below only builds and starts Next.
 // E2E_PORT picks the app port. The default stays clear of `npm run dev` (3000) and other common dev ports.
 const port = Number(process.env.E2E_PORT ?? 3947);
 const baseURL = `http://localhost:${port}`;
@@ -24,5 +24,8 @@ export default defineConfig({
     // If the port is taken the run fails; pick another with E2E_PORT.
     reuseExistingServer: false,
     timeout: 180_000,
+    // Links in mails must point at this server, not at the dev server on 3000.
+    // TRUST_PROXY: tests send their own X-Forwarded-For (e2e/auth.ts) to get a per-IP sign-in limit each.
+    env: { APP_URL: baseURL, TRUST_PROXY: "1" },
   },
 });

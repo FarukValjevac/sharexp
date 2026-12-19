@@ -1,0 +1,127 @@
+import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { CopyButton } from "@/components/copy-button";
+import { Button } from "@/components/ui/button";
+import { currencyLabel } from "@/lib/currencies";
+import { revokeInviteLink } from "@/lib/groups/actions";
+import { getInviteToken } from "@/lib/groups/invite-queries";
+import { canRevokeInvite, invitePath } from "@/lib/groups/invites";
+import { canLeaveGroup, canRemoveMember } from "@/lib/groups/leave";
+import { requireMembership } from "@/lib/groups/membership";
+import { listMembers } from "@/lib/groups/queries";
+import { appUrl } from "@/lib/mail-config";
+import { pageTitle } from "@/lib/site";
+
+type Props = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { group } = await requireMembership((await params).id);
+  // The page shows the invite link; never send it on to other sites.
+  return { title: pageTitle(group.name), referrer: "no-referrer" };
+}
+
+/** Builds the absolute invite link from `APP_URL`, never from request headers. */
+function inviteUrl(token: string): string {
+  return `${appUrl()}${invitePath(token)}`;
+}
+
+export default async function GroupPage({ params }: Props) {
+  const access = await requireMembership((await params).id);
+  const { group, user } = access;
+  const [t, locale, members, inviteToken, leave] = await Promise.all([
+    getTranslations("Group"),
+    getLocale(),
+    listMembers(access),
+    getInviteToken(access),
+    canLeaveGroup(access),
+  ]);
+  const currency = currencyLabel(group.currency, locale);
+  const inviteLink = inviteUrl(inviteToken);
+
+  return (
+    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
+      <Link
+        href="/"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+      >
+        {t("allGroups")}
+      </Link>
+      <h1 className="text-3xl font-semibold tracking-tight break-words">{group.name}</h1>
+      <p className="text-muted-foreground">{t("currency", { currency })}</p>
+
+      <section aria-labelledby="members" className="flex w-full flex-col gap-2">
+        <h2 id="members" className="text-xl font-semibold">
+          {t("members")}
+        </h2>
+        <ul className="flex flex-col gap-1">
+          {members.map((member) => (
+            <li key={member.userId} className="flex flex-wrap items-center gap-2">
+              <span className="break-all">{member.email}</span>
+              {member.userId === user.id && (
+                <span className="text-muted-foreground text-sm">({t("you")})</span>
+              )}
+              {member.isCreator && (
+                <span className="bg-secondary text-secondary-foreground rounded-sm px-1.5 py-0.5 text-xs font-medium">
+                  {t("creator")}
+                </span>
+              )}
+              {canRemoveMember(access, member.userId) && (
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={`/groups/${group.id}/members/${member.userId}/remove`}
+                    aria-label={t("remove.label", { email: member.email })}
+                  >
+                    {t("remove.action")}
+                  </Link>
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="invite" className="flex w-full flex-col gap-2">
+        <h2 id="invite" className="text-xl font-semibold">
+          {t("invite.title")}
+        </h2>
+        <p className="text-muted-foreground">{t("invite.intro")}</p>
+        <label htmlFor="invite-link" className="text-sm font-medium">
+          {t("invite.linkLabel")}
+        </label>
+        <input
+          id="invite-link"
+          type="text"
+          readOnly
+          value={inviteLink}
+          className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full max-w-xl rounded-md border px-3 font-mono text-sm outline-none focus-visible:ring-[3px]"
+        />
+        <CopyButton text={inviteLink} label={t("invite.copy")} />
+        {canRevokeInvite(access.role) ? (
+          <form action={revokeInviteLink} className="flex flex-col items-start gap-2">
+            <input type="hidden" name="groupId" value={group.id} />
+            <p className="text-muted-foreground text-sm">{t("invite.revokeHint")}</p>
+            <Button type="submit" variant="outline">
+              {t("invite.revoke")}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-muted-foreground text-sm">{t("invite.creatorRevokes")}</p>
+        )}
+      </section>
+
+      <section aria-labelledby="leave" className="flex w-full flex-col items-start gap-2">
+        <h2 id="leave" className="text-xl font-semibold">
+          {t("leave.title")}
+        </h2>
+        {leave.allowed ? (
+          <Button asChild variant="outline">
+            <Link href={`/groups/${group.id}/leave`}>{t("leave.action")}</Link>
+          </Button>
+        ) : (
+          <p className="text-muted-foreground text-sm">{t(`leave.refused.${leave.reason}`)}</p>
+        )}
+      </section>
+    </main>
+  );
+}

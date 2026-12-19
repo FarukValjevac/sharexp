@@ -27,9 +27,9 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` starts Postgres in Docker, applies the migrations and serves the app on
-http://localhost:3000. The health check is http://localhost:3000/api/health. Stop the database with
-`npm run db:down`.
+`npm run dev` starts Postgres and the Mailpit mail catcher in Docker, applies the migrations and serves the app on
+http://localhost:3000. The health check is http://localhost:3000/api/health. Mail the app sends (sign-in links)
+lands in Mailpit at http://localhost:8025 instead of a real inbox. Stop both with `npm run db:down`.
 
 Tests:
 
@@ -45,6 +45,11 @@ Ports and settings:
   if that port is taken, set another one, e.g. `E2E_PORT=4100 npm run test:e2e`.
 - Postgres listens on localhost port 5433, so it does not clash with a local Postgres on 5432. To change it, copy
   `.env.example` to `.env` and set `DB_PORT` and `DATABASE_URL` to match.
+- Mailpit listens on localhost ports 1025 (SMTP) and 8025 (web UI). To change them, set `MAIL_SMTP_PORT` and
+  `MAIL_UI_PORT` in `.env` and adjust `SMTP_URL` (and `MAILPIT_URL` in the shell for the end-to-end tests).
+  `SMTP_URL`, `MAIL_FROM` and `APP_URL` configure outgoing mail; see `.env.example`.
+- `TRUST_PROXY=1` makes the sign-in rate limit read the client address from `X-Forwarded-For`. Set it only
+  behind a proxy that appends that header; without it all clients share one per-IP limit.
 - `npm run dev` and the database scripts read `.env.development*`, `.env.local` and `.env`; the end-to-end tests
   run a production build that skips `.env.development*`. Put your own `DATABASE_URL` in `.env.local` or `.env`.
 
