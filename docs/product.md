@@ -1,0 +1,74 @@
+# sharexp: product request
+
+Shared expenses for groups: trips, flatmates, couples. People record who paid what, the app splits it,
+keeps running balances, and suggests how to settle up with as few transfers as possible.
+
+This file says what to build and in which order.
+
+## Principles
+
+- **Money is exact.** Amounts are integer minor units (cents) with their currency; never floating point.
+  Every split adds up to the original amount to the cent; leftover cents go to participants in a fixed,
+  documented order, so the same input always gives the same result.
+- **Balances are derived, never stored as truth.** They come from expenses and payments, so they cannot drift.
+- **Group privacy.** Only members see a group, its expenses and its members.
+- **Accessible and bilingual.** Every screen works by keyboard and screen reader (WCAG AA) and in English and German.
+
+## Milestones
+
+Each milestone ends with a working app that can be run locally with one command and is checked end to end.
+
+### M0: Foundation
+
+- Documented conventions for this stack (Next.js + Postgres + Playwright): how the repo builds, tests,
+  migrates, structures code and handles money.
+- Project skeleton: Next.js app, Postgres via Docker Compose, a migration tool, unit tests, Playwright,
+  lint, type check, one command to start everything, and a CI workflow.
+- English and German switchable from the start; light and dark mode.
+
+### M1: Accounts and groups
+
+- Sign in with an email magic link (a local mail catcher in development).
+- Create a group with a name and a home currency; invite people by link; accept an invite; leave a group;
+  the creator can remove members.
+- Only members can see a group.
+
+### M2: Expenses and splitting
+
+- Add, edit and delete an expense: description, amount, currency, date, who paid, who shares it.
+- Splits: evenly, by shares (e.g. 2:1:1), by exact amounts (must add up), by percentage.
+- Rounding to the cent with the fixed leftover rule; e.g. 100.00 split three ways is 33.34 + 33.33 + 33.33.
+- The group's expense list and each member's balance.
+
+### M3: Settling up
+
+- Record a payment between two members.
+- Simplify debts: the smallest set of transfers that settles every balance, shown as "A pays B 12.50".
+- Mark a suggested transfer as paid.
+
+### M4: Several currencies
+
+- Expenses in any currency; converted to the group's home currency at the expense date's rate from the
+  European Central Bank, stored with the rate used, so history never changes.
+- Rates are fetched and cached; a missing rate (weekend, holiday) uses the last earlier one, and the app says so.
+
+### M5: Privacy and polish
+
+- Export my data (JSON); delete my account (expenses stay, my name is anonymised); a privacy page.
+- Activity feed per group; search and filter expenses; CSV export of a group.
+- Accessibility pass (WCAG AA checks in the end-to-end tests).
+
+### Later (not planned yet)
+
+Recurring expenses, bank CSV import, receipts, reminders, statistics.
+
+## Product decisions
+
+Decided by the owner (2026-12-19):
+
+- **Leaving with a balance:** blocked. A member whose balance is not zero sees what they owe or are owed
+  and must settle up before leaving.
+- **Removed members:** removal ends all access to the group, history included. They can still export
+  their own data.
+- **Editing expenses:** any member may edit or delete any expense; every change appears in the group's
+  activity feed with who made it and when.
