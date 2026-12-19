@@ -240,3 +240,78 @@ export const expenseActivity = pgTable(
     index("expense_activity_expense_id_idx").on(t.expenseId),
   ],
 );
+
+/**
+ * Money one person gave another to settle up, in minor units of `currency` (the group's). In
+ * balances it counts like an expense paid by `from_user_id` and owed entirely by `to_user_id`.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    fromUserId: uuid("from_user_id")
+      .notNull()
+      .references(() => users.id),
+    toUserId: uuid("to_user_id")
+      .notNull()
+      .references(() => users.id),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    paidOn: date("paid_on", { mode: "string" }).notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("payments_parties_differ", sql`${t.fromUserId} <> ${t.toUserId}`),
+    check(
+      "payments_amount_range",
+      sql`${t.amountMinor} between 1 and ${sql.raw(String(MAX_AMOUNT_MINOR))}`,
+    ),
+    check("payments_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("payments_paid_on_range", sql`${t.paidOn} between '2000-01-01' and '2099-12-31'`),
+    check("payments_note_length", sql`${t.note} is null or char_length(${t.note}) <= 200`),
+    index("payments_group_id_paid_on_idx").on(t.groupId, t.paidOn),
+    index("payments_from_user_id_idx").on(t.fromUserId),
+    index("payments_to_user_id_idx").on(t.toUserId),
+  ],
+);
+
+/**
+ * Who added, edited or deleted which payment, written in the same transaction as the change. The
+ * parties, amount and currency are a snapshot (`payment_id` is null once the payment is deleted).
+ */
+export const paymentActivity = pgTable(
+  "payment_activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text("kind", { enum: expenseActivityKinds }).notNull(),
+    paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
+    fromUserId: uuid("from_user_id")
+      .notNull()
+      .references(() => users.id),
+    toUserId: uuid("to_user_id")
+      .notNull()
+      .references(() => users.id),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("payment_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
+    index("payment_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
+    index("payment_activity_payment_id_idx").on(t.paymentId),
+  ],
+);

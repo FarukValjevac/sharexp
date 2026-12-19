@@ -59,6 +59,24 @@ export async function addExpense(
   await expect(page).toHaveURL(groupUrl);
 }
 
+/**
+ * Records a payment through the form, starting and ending on the group page that is open. The
+ * sender defaults to the signed-in user; people are chosen by the email shown in the lists.
+ */
+export async function addPayment(
+  page: Page,
+  { from, to, amount }: { from?: string; to: string; amount: string },
+): Promise<void> {
+  const groupUrl = page.url();
+  await page.getByRole("link", { name: "Record payment" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Record payment" })).toBeVisible();
+  if (from) await page.getByLabel("From").selectOption({ label: from });
+  await page.getByLabel("To", { exact: true }).selectOption({ label: to });
+  await page.getByLabel(/^Amount \([A-Z]{3}\)$/).fill(amount);
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page).toHaveURL(groupUrl);
+}
+
 /** The invite link shown on the group page that is open. */
 export async function inviteLink(page: Page): Promise<string> {
   const link = await page.getByLabel("Invite link").inputValue();

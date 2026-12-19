@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
-import { db } from "@/db/client";
+import { db, type DbExecutor } from "@/db/client";
 import {
   type ExpenseActivityKind,
   expenseActivity,
@@ -260,9 +260,15 @@ export async function listActivity({ group }: GroupAccess, limit = 20): Promise<
     .limit(limit);
 }
 
-/** Every expense of the group with who paid and each participant's part: the input for balances. */
-export async function listGroupShares({ group }: GroupAccess): Promise<StoredBalanceExpense[]> {
-  const rows = await db
+/**
+ * Every expense of the group with who paid and each participant's part: the input for balances.
+ * Runs on `executor` (default: the pool).
+ */
+export async function listGroupShares(
+  { group }: GroupAccess,
+  executor: DbExecutor = db,
+): Promise<StoredBalanceExpense[]> {
+  const rows = await executor
     .select({
       expenseId: expenses.id,
       paidBy: expenses.paidBy,

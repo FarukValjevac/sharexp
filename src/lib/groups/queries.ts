@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, ne } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type DbExecutor } from "@/db/client";
 import { groupMembers, groups, users } from "@/db/schema";
 import { ensureInvite } from "./invite-queries";
 import type { NewGroup } from "./new-group";
@@ -23,10 +23,14 @@ export type GroupMember = { userId: string; email: string; isCreator: boolean };
 
 /**
  * Members of a group the caller passed `requireMembership` for, in the order they joined (then by
- * user id). This is the participant order splits hand out leftover cents in.
+ * user id). This is the participant order splits hand out leftover cents in. Runs on `executor`
+ * (default: the pool), so a caller's transaction can read them too.
  */
-export async function listMembers({ group }: GroupAccess): Promise<GroupMember[]> {
-  const rows = await db
+export async function listMembers(
+  { group }: GroupAccess,
+  executor: DbExecutor = db,
+): Promise<GroupMember[]> {
+  const rows = await executor
     .select({ userId: users.id, email: users.email })
     .from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId))

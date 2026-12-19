@@ -58,7 +58,8 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
 ## Database
 
 - Tables live in `src/db/schema.ts`: `users`, `login_tokens`, `sessions`, `login_requests`, `groups`,
-  `group_members`, `group_invites`, `expenses`, `expense_shares`, `expense_activity` so far. Ids are
+  `group_members`, `group_invites`, `expenses`, `expense_shares`, `expense_activity`, `payments`,
+  `payment_activity` so far. Ids are
   `uuid` with `defaultRandom()`, times are `timestamp with time zone`. Change the schema, run
   `npm run db:generate` and commit the SQL in `drizzle/` with the schema change.
   Never edit or delete an applied migration; add a new one.
@@ -76,6 +77,15 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   `src/lib/expenses/queries.ts` (server only, every function takes a `GroupAccess`; an expense id that is
   malformed or of another group reads as not found). Writes take an already validated and split `ExpenseWrite`
   (`records.ts`, pure) and record the activity entry in the same transaction.
+- Payments: `payments` (from and to user, which differ; amount in minor units, `currency`, `paid_on` date,
+  optional `note` of at most 200 characters) and `payment_activity` (added/edited/deleted with a snapshot of
+  the parties and amount). All access goes through `src/lib/payments/queries.ts`, like expenses (every
+  function takes a `GroupAccess`; a malformed or foreign payment id reads as not found; writes take a
+  validated `PaymentWrite` and record activity in the same transaction). The form check is
+  `parsePaymentForm` (`payment-form.ts`, pure). Balances count a payment as an expense paid by the sender
+  and owed entirely by the receiver (`paymentAsExpense`); `groupBalanceMap` adds them on read. Parties a
+  form offers: `listPaymentParties(access, keep?)` (`balance-queries.ts`): current members, then former
+  members with a balance other than zero, then the parties of an edited payment.
 
 ## Auth
 
@@ -239,6 +249,49 @@ Every `npm run <x>` in this file must exist in `package.json`; `src/docs-command
   user from the open group page. Edit and delete links have accessible names "Edit <description>" and
   "Delete <description>". `e2e/expenses.spec.ts` covers adding, editing, deleting, the activity feed and 404s;
   `e2e/balances.spec.ts` covers balances, former members and leaving with a balance.
+
+## Settling up
+
+- `suggestTransfers(balances)` (`src/lib/settle/transfers.ts`, pure) takes a `ReadonlyMap` of user id to
+  balance in minor units (the `computeBalances` sign: positive is owed, negative owes) and returns
+  `{ from, to, amountMinor }[]`: `from` owes and pays `to`. It throws when a balance is not an integer or the
+  balances do not add up to 0. Applying every transfer (from + amount, to − amount) leaves all balances at 0.
+- Algorithm: people with a zero balance are dropped. With at most `EXACT_LIMIT` (16) non-zero balances a subset
+  search over all 2^n subsets (typed arrays, about 1M steps at 16) finds the largest number k of disjoint groups
+  that each add up to 0; each group of m people is settled with m − 1 transfers, so the total n − k is the
+  exact minimum. Inside a group, and for everyone above the limit, the largest debtor pays the largest creditor
+  the smaller of the two amounts until all are settled.
+- Limits: above 16 non-zero balances the fallback is not always minimal, but never needs more than n − 1
+  transfers (each transfer settles at least one person). Nobody is ever asked to pay more than they owe.
+- Determinism: people are taken in user id order (plain string comparison), ties between equal amounts go to
+  the smaller user id and the list is sorted by `from`, then `to`. The order of the map never matters.
+- Tests (`transfers.test.ts`): hand-made cases (chain, independent pairs, a case where plain greedy needs one
+  more, ties, fallback, errors) and a seeded random test of 600 groups of 1–20 people checking that every
+  balance reaches 0, the n − 1 bound and, up to 8 people, a brute-force minimum.
+- Where they show: the group page's "Settle up" section (after Balances) lists `settleSuggestions(lines)`
+  (`src/lib/settle/suggestions.ts`, pure): the engine run over the balance lines (current members plus former
+  members with a balance), each as "A pays B 12.50" with emails and `formatMoney` in the group currency; a
+  former member is written "<email> (former member)". No suggestions: "Everyone is settled." Suggestions are
+  computed on read like balances (`groupSuggestions(access)` in `queries.ts`), never stored.
+- Mark as paid: each suggestion links ("Mark as paid: <transfer>") to the confirm page
+  `/groups/[id]/settle?from=&to=&amount=` (amount in minor units, `settlePath`), one POST button and a back
+  link. The page and `markTransferPaid` (`actions.ts`) go through `requireMembership`, compute the suggestions
+  again and accept only a transfer that is still suggested exactly (same payer, receiver and amount,
+  `findSuggestion`); otherwise they record nothing and go back to `/groups/[id]?notice=stale`, where the page
+  says the suggestion changed (`role="alert"`). The payment is the full amount, dated today (`todayIso`), with
+  no note, and lands in the payments list and the activity feed like any other. The confirm button
+  (`confirm-button.tsx`, `useFormStatus`) is disabled while the form is sent.
+- No double recording: the action calls `recordSuggestedTransfer` (`queries.ts`), which takes a per-group
+  advisory lock (`pg_advisory_xact_lock(3, hashtext(groupId))`; the sign-in limit uses keys 1 and 2), computes
+  the suggestions and inserts the payment (`insertPaymentIn`) in one transaction. The balance queries take an
+  optional executor (`DbExecutor` from `src/db/client.ts`) for that. A check-then-write rule anywhere else
+  follows the same pattern: lock, re-read with the same `tx`, write.
+- Too large: balances are not capped, so a suggestion may exceed `MAX_AMOUNT_MINOR`. `canMarkPaid` hides its
+  "Mark as paid" link (a hint says to record it by hand in several payments); the confirm page and the action
+  record nothing and go back with `?notice=too-large`.
+- E2E: `e2e/settle.spec.ts` covers marking as paid by keyboard, leaving after settling, a stale suggestion, two
+  confirmations sent at once (one payment), a transfer too large to mark, a removed member with a balance
+  (former in suggestions and payment form until settled) and non-members (404).
 
 ## i18n (EN/DE)
 

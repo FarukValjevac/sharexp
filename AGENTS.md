@@ -50,10 +50,27 @@ First Playwright run on a machine: `npx playwright install chromium`.
   on read, never stored); the expense form check `expense-form.ts` (pure) and the `createExpense`,
   `updateExpense` and `deleteExpense` actions (`actions.ts`). Pages under `src/app/groups/[id]/expenses/`
   (`new/`, `[expenseId]/edit/`, `[expenseId]/delete/`; shared form component `expense-form.tsx`).
+- `src/lib/payments/`: payments between members. Pure: storage shapes and `paymentParties` (`records.ts`), the
+  form check `payment-form.ts`, the activity feed merge `feed.ts`; server queries in `queries.ts` (payments and
+  their activity, every write in one transaction with its activity entry; `getPayment` finds only payments of
+  the group); the `createPayment`, `updatePayment` and `deletePayment` actions (`actions.ts`), which take the
+  allowed parties from `listPaymentParties` (`src/lib/expenses/balance-queries.ts`: current members and former
+  members with a balance; on edit also the payment's own parties, `partiesOnPayment`). Balances include
+  payments. Pages under `src/app/groups/[id]/payments/` (`new/`, `[paymentId]/edit/`, `[paymentId]/delete/`;
+  shared form component `payment-form.tsx`).
+- `src/lib/settle/`: `suggestTransfers` (`transfers.ts`), the fewest transfers that settle a group (pure,
+  unit-tested; exact up to 16 people with a balance, greedy above); `settleSuggestions`, `findSuggestion` and
+  `settlePath`, `canMarkPaid` (`suggestions.ts`, pure) for the group page's "Settle up" section;
+  `groupSuggestions` and `recordSuggestedTransfer` (`queries.ts`: recompute and insert in one transaction
+  under a per-group advisory lock) and the `markTransferPaid` action (`actions.ts`), which records only a
+  transfer that is still suggested. Confirm page `src/app/groups/[id]/settle/`.
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher (`latestLinkFor`, `deleteMessagesFor`);
   `e2e/auth.ts` has the `test` to import in specs that sign in and `signIn(page, email)`; `e2e/groups.ts` has
-  `createGroup`, `inviteLink`, `joinedMember`, `removeMember` and `addExpense`. Expenses and the activity feed
-  in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`.
+  `createGroup`, `inviteLink`, `joinedMember`, `removeMember`, `addExpense` and `addPayment`. Expenses and the
+  activity feed in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`; payments
+  (recording, editing, deleting, balances, refused parties and non-members) in `payments.spec.ts`; settling
+  up (mark as paid, stale suggestions, two confirmations at once, too large to mark, former members, leaving
+  after settling) in `settle.spec.ts`.
 - `scripts/`: `tsx` scripts (`seed.ts`).
 - `.github/workflows/ci.yml`: CI, started by hand only (push and pull request triggers are paused).
 - `.claude/`: Claude Code configuration; `.claude/skills` links to `skills/`. Prettier skips it.

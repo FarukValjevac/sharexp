@@ -14,6 +14,12 @@ const client = (globalForDb.sharexpSql ??= postgres(databaseUrl(), {
 
 export const db = drizzle(client, { schema });
 
+/** An open transaction, as passed to the callback of `db.transaction`. */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Where a query runs: the pool, or a transaction the caller already holds. */
+export type DbExecutor = typeof db | DbTransaction;
+
 /** Runs `select 1`; rejects when Postgres is unreachable. */
 export async function pingDb(): Promise<void> {
   await db.execute(sql`select 1`);

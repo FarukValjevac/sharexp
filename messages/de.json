@@ -41,6 +41,16 @@
       "delete": "Löschen",
       "deleteLabel": "{description} löschen"
     },
+    "payments": {
+      "title": "Zahlungen",
+      "add": "Zahlung erfassen",
+      "none": "Noch keine Zahlungen.",
+      "entry": "{from} hat {to} {amount} gezahlt",
+      "edit": "Bearbeiten",
+      "editLabel": "Zahlung bearbeiten: {from} hat {to} {amount} gezahlt",
+      "delete": "Löschen",
+      "deleteLabel": "Zahlung löschen: {from} hat {to} {amount} gezahlt"
+    },
     "balances": {
       "title": "Salden",
       "owes": "schuldet {amount}",
@@ -48,10 +58,22 @@
       "settled": "ausgeglichen",
       "former": "ehemaliges Mitglied"
     },
+    "settle": {
+      "title": "Ausgleichen",
+      "none": "Alle sind ausgeglichen.",
+      "entry": "{from} zahlt {to} {amount}",
+      "former": "{email} (ehemaliges Mitglied)",
+      "mark": "Als bezahlt markieren",
+      "markLabel": "Als bezahlt markieren: {transfer}",
+      "stale": "Dieser Vorschlag hat sich inzwischen geändert, deshalb wurde nichts erfasst. Sieh dir die aktuellen Vorschläge an.",
+      "tooLarge": "Diese Überweisung ist zu groß für eine einzelne Zahlung, deshalb wurde nichts erfasst. Erfasse sie von Hand in mehreren Zahlungen.",
+      "tooLargeHint": "Zu groß für eine Zahlung: erfasse sie von Hand in mehreren Zahlungen."
+    },
     "activity": {
       "title": "Aktivität",
       "none": "Noch ist nichts passiert.",
-      "entry": "{email} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}"
+      "entry": "{email} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}",
+      "payment": "{email} hat eine Zahlung {kind, select, added {erfasst} edited {bearbeitet} other {gelöscht}}: {from} hat {to} {amount} gezahlt"
     },
     "invite": {
       "title": "Leute einladen",
@@ -140,6 +162,57 @@
         "exact_over": "Die Beträge ergeben zusammen {difference} mehr als die Gesamtsumme."
       }
     }
+  },
+  "NewPayment": {
+    "title": "Zahlung erfassen",
+    "submit": "Zahlung erfassen"
+  },
+  "EditPayment": {
+    "title": "Zahlung bearbeiten",
+    "submit": "Änderungen speichern"
+  },
+  "DeletePayment": {
+    "title": "Diese Zahlung löschen?",
+    "body": "Die Zahlung über {amount} von {from} an {to} wird entfernt und zählt nicht mehr in den Salden. Die Aktivitätsliste behält einen Vermerk.",
+    "confirm": "Zahlung löschen",
+    "cancel": "Zurück zur Gruppe"
+  },
+  "PaymentForm": {
+    "from": "Von",
+    "to": "An",
+    "former": "{email} (ehemaliges Mitglied)",
+    "amount": "Betrag ({currency})",
+    "date": "Datum",
+    "note": "Notiz (optional)",
+    "noteHint": "Bis zu 200 Zeichen, z. B. „Überweisung“.",
+    "cancel": "Abbrechen",
+    "error": {
+      "from": {
+        "invalid": "Wähle jemanden aus der Liste."
+      },
+      "to": {
+        "invalid": "Wähle jemanden aus der Liste.",
+        "same": "Wähle jemand anderen als den Absender."
+      },
+      "amount": {
+        "invalid": "Gib einen Betrag ein, z. B. 12,50.",
+        "too_many_decimals": "Verwende {digits, plural, =0 {keine Nachkommastellen} one {höchstens # Nachkommastelle} other {höchstens # Nachkommastellen}}.",
+        "not_positive": "Gib einen Betrag über 0 ein.",
+        "too_large": "Der Betrag ist zu groß."
+      },
+      "date": "Gib ein Datum zwischen 2000 und 2099 ein.",
+      "note": {
+        "tooLong": "Die Notiz darf höchstens 200 Zeichen lang sein.",
+        "controlCharacters": "Die Notiz darf keine Zeilenumbrüche, Tabulatoren oder anderen Steuerzeichen enthalten."
+      }
+    }
+  },
+  "SettleUp": {
+    "title": "Als bezahlt markieren?",
+    "body": "Damit wird eine Zahlung über {amount} von {from} an {to} mit dem heutigen Datum erfasst. Sie erscheint bei den Zahlungen und in der Aktivität.",
+    "former": "{email} (ehemaliges Mitglied)",
+    "confirm": "Als bezahlt markieren",
+    "cancel": "Zurück zur Gruppe"
   },
   "LeaveGroup": {
     "title": "{group} verlassen?",

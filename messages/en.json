@@ -41,6 +41,16 @@
       "delete": "Delete",
       "deleteLabel": "Delete {description}"
     },
+    "payments": {
+      "title": "Payments",
+      "add": "Record payment",
+      "none": "No payments yet.",
+      "entry": "{from} paid {to} {amount}",
+      "edit": "Edit",
+      "editLabel": "Edit payment: {from} paid {to} {amount}",
+      "delete": "Delete",
+      "deleteLabel": "Delete payment: {from} paid {to} {amount}"
+    },
     "balances": {
       "title": "Balances",
       "owes": "owes {amount}",
@@ -48,10 +58,22 @@
       "settled": "settled",
       "former": "former member"
     },
+    "settle": {
+      "title": "Settle up",
+      "none": "Everyone is settled.",
+      "entry": "{from} pays {to} {amount}",
+      "former": "{email} (former member)",
+      "mark": "Mark as paid",
+      "markLabel": "Mark as paid: {transfer}",
+      "stale": "That suggestion has changed in the meantime, so nothing was recorded. Check the current suggestions.",
+      "tooLarge": "That transfer is too large to record as one payment, so nothing was recorded. Record it by hand in several payments.",
+      "tooLargeHint": "Too large for one payment: record it by hand in several payments."
+    },
     "activity": {
       "title": "Activity",
       "none": "Nothing has happened yet.",
-      "entry": "{email} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})"
+      "entry": "{email} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})",
+      "payment": "{email} {kind, select, added {recorded} edited {edited} other {deleted}} a payment: {from} paid {to} {amount}"
     },
     "invite": {
       "title": "Invite people",
@@ -140,6 +162,57 @@
         "exact_over": "The amounts add up to {difference} more than the total."
       }
     }
+  },
+  "NewPayment": {
+    "title": "Record payment",
+    "submit": "Record payment"
+  },
+  "EditPayment": {
+    "title": "Edit payment",
+    "submit": "Save changes"
+  },
+  "DeletePayment": {
+    "title": "Delete this payment?",
+    "body": "The payment of {amount} from {from} to {to} is removed and no longer counts in the balances. The activity list keeps a note of it.",
+    "confirm": "Delete payment",
+    "cancel": "Back to the group"
+  },
+  "PaymentForm": {
+    "from": "From",
+    "to": "To",
+    "former": "{email} (former member)",
+    "amount": "Amount ({currency})",
+    "date": "Date",
+    "note": "Note (optional)",
+    "noteHint": "Up to 200 characters, e.g. “Bank transfer”.",
+    "cancel": "Cancel",
+    "error": {
+      "from": {
+        "invalid": "Choose someone from the list."
+      },
+      "to": {
+        "invalid": "Choose someone from the list.",
+        "same": "Choose someone other than the sender."
+      },
+      "amount": {
+        "invalid": "Enter an amount, e.g. 12.50.",
+        "too_many_decimals": "Use at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
+        "not_positive": "Enter an amount above 0.",
+        "too_large": "The amount is too large."
+      },
+      "date": "Enter a date between 2000 and 2099.",
+      "note": {
+        "tooLong": "The note can be at most 200 characters long.",
+        "controlCharacters": "The note cannot contain line breaks, tabs or other control characters."
+      }
+    }
+  },
+  "SettleUp": {
+    "title": "Mark as paid?",
+    "body": "This records a payment of {amount} from {from} to {to}, dated today. It shows in the payments and in the activity.",
+    "former": "{email} (former member)",
+    "confirm": "Mark as paid",
+    "cancel": "Back to the group"
   },
   "LeaveGroup": {
     "title": "Leave {group}?",

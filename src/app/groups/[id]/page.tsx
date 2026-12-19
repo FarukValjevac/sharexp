@@ -14,9 +14,23 @@ import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { appUrl } from "@/lib/mail-config";
 import { formatMoney } from "@/lib/money";
+import { mergeFeed } from "@/lib/payments/feed";
+import { listPaymentActivity, listPayments } from "@/lib/payments/queries";
+import {
+  canMarkPaid,
+  STALE_NOTICE,
+  settleNotice,
+  settlePath,
+  settleSuggestions,
+} from "@/lib/settle/suggestions";
 import { pageTitle } from "@/lib/site";
 
-type Props = { params: Promise<{ id: string }> };
+const FEED_LENGTH = 20;
+
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { group } = await requireMembership((await params).id);
@@ -29,18 +43,26 @@ function inviteUrl(token: string): string {
   return `${appUrl()}${invitePath(token)}`;
 }
 
-export default async function GroupPage({ params }: Props) {
+export default async function GroupPage({ params, searchParams }: Props) {
   const access = await requireMembership((await params).id);
+  const notice = settleNotice((await searchParams).notice);
   const { group, user } = access;
   const members = await listMembers(access);
-  const [t, locale, inviteToken, balances, expenses, activity] = await Promise.all([
-    getTranslations("Group"),
-    getLocale(),
-    getInviteToken(access),
-    groupBalances(access, members),
-    listExpenses(access),
-    listActivity(access, 20),
-  ]);
+  const [t, locale, inviteToken, balances, expenses, payments, expenseActivity, paymentActivity] =
+    await Promise.all([
+      getTranslations("Group"),
+      getLocale(),
+      getInviteToken(access),
+      groupBalances(access, { members }),
+      listExpenses(access),
+      listPayments(access),
+      listActivity(access, FEED_LENGTH),
+      listPaymentActivity(access, FEED_LENGTH),
+    ]);
+  const activity = mergeFeed(expenseActivity, paymentActivity, FEED_LENGTH);
+  const suggestions = settleSuggestions(balances);
+  const person = ({ email, isMember }: { email: string; isMember: boolean }) =>
+    isMember ? email : t("settle.former", { email });
   const mine = balances.find((line) => line.userId === user.id)?.balanceMinor ?? 0;
   const leave = canLeaveGroup(access, mine);
   const currency = currencyLabel(group.currency, locale);
@@ -68,6 +90,11 @@ export default async function GroupPage({ params }: Props) {
       </Link>
       <h1 className="text-3xl font-semibold tracking-tight break-words">{group.name}</h1>
       <p className="text-muted-foreground">{t("currency", { currency })}</p>
+      {notice && (
+        <p role="alert" className="border-border rounded-md border px-3 py-2">
+          {notice === STALE_NOTICE ? t("settle.stale") : t("settle.tooLarge")}
+        </p>
+      )}
 
       <section aria-labelledby="expenses" className="flex w-full flex-col items-start gap-2">
         <h2 id="expenses" className="text-xl font-semibold">
@@ -116,6 +143,64 @@ export default async function GroupPage({ params }: Props) {
         )}
       </section>
 
+      <section aria-labelledby="payments" className="flex w-full flex-col items-start gap-2">
+        <h2 id="payments" className="text-xl font-semibold">
+          {t("payments.title")}
+        </h2>
+        <Button asChild>
+          <Link href={`/groups/${group.id}/payments/new`}>{t("payments.add")}</Link>
+        </Button>
+        {payments.length === 0 ? (
+          <p className="text-muted-foreground">{t("payments.none")}</p>
+        ) : (
+          <ul className="flex w-full flex-col divide-y">
+            {payments.map((payment) => (
+              <li key={payment.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+                <span className="break-words">
+                  {t("payments.entry", {
+                    from: payment.fromEmail,
+                    to: payment.toEmail,
+                    amount: formatMoney(payment.amountMinor, payment.currency, locale),
+                  })}
+                </span>
+                <span className="text-muted-foreground text-sm">
+                  {spentOn.format(new Date(`${payment.paidOn}T00:00:00Z`))}
+                </span>
+                {payment.note && (
+                  <span className="text-muted-foreground text-sm break-words">{payment.note}</span>
+                )}
+                <span className="flex gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/groups/${group.id}/payments/${payment.id}/edit`}
+                      aria-label={t("payments.editLabel", {
+                        from: payment.fromEmail,
+                        to: payment.toEmail,
+                        amount: formatMoney(payment.amountMinor, payment.currency, locale),
+                      })}
+                    >
+                      {t("payments.edit")}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/groups/${group.id}/payments/${payment.id}/delete`}
+                      aria-label={t("payments.deleteLabel", {
+                        from: payment.fromEmail,
+                        to: payment.toEmail,
+                        amount: formatMoney(payment.amountMinor, payment.currency, locale),
+                      })}
+                    >
+                      {t("payments.delete")}
+                    </Link>
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="balances" className="flex w-full flex-col items-start gap-2">
         <h2 id="balances" className="text-xl font-semibold">
           {t("balances.title")}
@@ -144,6 +229,47 @@ export default async function GroupPage({ params }: Props) {
         </ul>
       </section>
 
+      <section aria-labelledby="settle" className="flex w-full flex-col items-start gap-2">
+        <h2 id="settle" className="text-xl font-semibold">
+          {t("settle.title")}
+        </h2>
+        {suggestions.length === 0 ? (
+          <p className="text-muted-foreground">{t("settle.none")}</p>
+        ) : (
+          <ul className="flex w-full flex-col divide-y">
+            {suggestions.map((suggestion) => {
+              const text = t("settle.entry", {
+                from: person(suggestion.from),
+                to: person(suggestion.to),
+                amount: money(suggestion.amountMinor),
+              });
+              return (
+                <li
+                  key={`${suggestion.from.userId}-${suggestion.to.userId}`}
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2"
+                >
+                  <span className="break-words">{text}</span>
+                  {canMarkPaid(suggestion) ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        href={settlePath(group.id, suggestion)}
+                        aria-label={t("settle.markLabel", { transfer: text })}
+                      >
+                        {t("settle.mark")}
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span className="text-muted-foreground text-sm">
+                      {t("settle.tooLargeHint")}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="activity" className="flex w-full flex-col items-start gap-2">
         <h2 id="activity" className="text-xl font-semibold">
           {t("activity.title")}
@@ -152,15 +278,23 @@ export default async function GroupPage({ params }: Props) {
           <p className="text-muted-foreground">{t("activity.none")}</p>
         ) : (
           <ul className="flex w-full flex-col gap-1">
-            {activity.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3">
+            {activity.map(({ type, entry }) => (
+              <li key={`${type}-${entry.id}`} className="flex flex-wrap items-baseline gap-x-3">
                 <span className="break-words">
-                  {t("activity.entry", {
-                    kind: entry.kind,
-                    email: entry.actorEmail,
-                    description: entry.description,
-                    amount: formatMoney(entry.amountMinor, entry.currency, locale),
-                  })}
+                  {type === "expense"
+                    ? t("activity.entry", {
+                        kind: entry.kind,
+                        email: entry.actorEmail,
+                        description: entry.description,
+                        amount: formatMoney(entry.amountMinor, entry.currency, locale),
+                      })
+                    : t("activity.payment", {
+                        kind: entry.kind,
+                        email: entry.actorEmail,
+                        from: entry.fromEmail,
+                        to: entry.toEmail,
+                        amount: formatMoney(entry.amountMinor, entry.currency, locale),
+                      })}
                 </span>
                 <time
                   dateTime={entry.createdAt.toISOString()}
