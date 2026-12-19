@@ -72,3 +72,5 @@ Decided by the owner (2026-12-19):
   their own data.
 - **Editing expenses:** any member may edit or delete any expense; every change appears in the group's
   activity feed with who made it and when.
+- **Members are shown by email:** there are no profiles; group pages list each member's email address.
+- **The group creator cannot leave:** the page says so; the group keeps its creator.
