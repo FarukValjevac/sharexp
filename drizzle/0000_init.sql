@@ -1,0 +1,1 @@
+-- First migration: intentionally empty. It proves the migration pipeline; domain tables arrive with M1.

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  # push and pull_request are paused: this GitHub account has reached its Actions limit.
+  # Uncomment them once minutes are available again; until then run the workflow by hand.
+  # push:
+  #   branches: [main]
+  # pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgres://sharexp:sharexp@localhost:5432/sharexp
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sharexp
+          POSTGRES_PASSWORD: sharexp
+          POSTGRES_DB: sharexp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sharexp -d sharexp"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run db:migrate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

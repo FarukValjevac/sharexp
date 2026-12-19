@@ -1,0 +1,16 @@
+{
+  "Metadata": {
+    "description": "Share expenses with your group."
+  },
+  "Home": {
+    "tagline": "Share expenses with your group.",
+    "comingSoon": "Coming soon."
+  },
+  "LanguageSwitcher": {
+    "label": "Switch language to Deutsch",
+    "otherLanguage": "Deutsch"
+  },
+  "ThemeToggle": {
+    "label": "Dark mode"
+  }
+}

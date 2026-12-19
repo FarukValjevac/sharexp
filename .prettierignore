@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+next-env.d.ts
+package-lock.json
+# Written by drizzle-kit; formatting them would only churn on every `npm run db:generate`.
+drizzle/meta/
+# Local tool configuration.
+.claude/

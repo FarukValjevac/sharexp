@@ -1,0 +1,28 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Postgres must be up before the run (`npm run db:up`); the web server below only builds and starts Next.
+// E2E_PORT picks the app port. The default stays clear of `npm run dev` (3000) and other common dev ports.
+const port = Number(process.env.E2E_PORT ?? 3947);
+const baseURL = `http://localhost:${port}`;
+
+export default defineConfig({
+  testDir: "./e2e",
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL,
+    // The theme follows the OS by default; pin it so the toggle starts from light.
+    colorScheme: "light",
+    trace: "retain-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: {
+    command: `npm run build && npm run start -- -p ${port}`,
+    url: baseURL,
+    // Never reuse: a server already on this port may be a stale build from another branch.
+    // If the port is taken the run fails; pick another with E2E_PORT.
+    reuseExistingServer: false,
+    timeout: 180_000,
+  },
+});

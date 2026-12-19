@@ -1,0 +1,16 @@
+{
+  "Metadata": {
+    "description": "Teile Ausgaben mit deiner Gruppe."
+  },
+  "Home": {
+    "tagline": "Teile Ausgaben mit deiner Gruppe.",
+    "comingSoon": "Bald verfügbar."
+  },
+  "LanguageSwitcher": {
+    "label": "Sprache wechseln zu English",
+    "otherLanguage": "English"
+  },
+  "ThemeToggle": {
+    "label": "Dunkelmodus"
+  }
+}
