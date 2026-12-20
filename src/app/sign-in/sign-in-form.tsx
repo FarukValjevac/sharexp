@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { requestSignInLink } from "@/lib/auth/actions";
 
 /** Email field and submit; errors are shown as text under the field and announced. */
@@ -11,12 +12,12 @@ export function SignInForm({ next }: { next: string | null }) {
   const [state, action, pending] = useActionState(requestSignInLink, null);
 
   return (
-    <form action={action} className="flex flex-col gap-3" noValidate>
+    <form action={action} className="flex w-full flex-col gap-2" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
-      <label htmlFor="email" className="text-sm font-medium">
+      <label htmlFor="email" className="text-sm font-bold">
         {t("emailLabel")}
       </label>
-      <input
+      <Input
         id="email"
         name="email"
         type="email"
@@ -25,12 +26,12 @@ export function SignInForm({ next }: { next: string | null }) {
         defaultValue={state?.email}
         aria-invalid={state ? true : undefined}
         aria-describedby={state ? "email-error" : undefined}
-        className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px]"
+        className="h-11"
       />
       <p id="email-error" role="alert" className="text-destructive min-h-5 text-sm">
         {state && t(state.error === "limited" ? "errorLimited" : "errorInvalid")}
       </p>
-      <Button type="submit" disabled={pending} className="self-start">
+      <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto sm:self-start">
         {t("submit")}
       </Button>
     </form>

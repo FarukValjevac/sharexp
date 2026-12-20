@@ -35,7 +35,7 @@ function results(page: Page) {
   return page
     .getByRole("region", { name: "Results" })
     .getByRole("listitem")
-    .locator("span.font-medium");
+    .locator("[data-slot=expense-description]");
 }
 
 test("filters expenses by text, people, dates and currency, and keeps them on reload", async ({

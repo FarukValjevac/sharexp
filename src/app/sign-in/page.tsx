@@ -1,7 +1,9 @@
+import { Mail } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FocusCard } from "@/components/focus-card";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { getCurrentUser } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/site";
@@ -21,8 +23,8 @@ export default async function SignInPage({
   if (await getCurrentUser()) redirect(next ?? "/");
   const t = await getTranslations("SignIn");
   return (
-    <main className="flex flex-1 flex-col gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
+    <FocusCard icon={Mail}>
+      <h1 className="text-title">{t("title")}</h1>
       <p className="text-muted-foreground">{t("intro")}</p>
       <SignInForm next={next} />
       <p className="text-muted-foreground text-sm">
@@ -33,6 +35,6 @@ export default async function SignInPage({
           {t("privacyLink")}
         </Link>
       </p>
-    </main>
+    </FocusCard>
   );
 }

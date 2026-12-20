@@ -8,7 +8,7 @@ import type { CurrencyOption } from "@/lib/currencies";
 import { createGroup } from "@/lib/groups/actions";
 
 const fieldClass =
-  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px]";
+  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-11 w-full min-w-0 rounded-md border-2 px-3 text-base outline-none focus-visible:ring-[3px]";
 
 /** Name and home currency; errors are shown as text under each field and announced. */
 export function NewGroupForm({
@@ -24,8 +24,8 @@ export function NewGroupForm({
   const currencyError = state?.errors.currency;
 
   return (
-    <form action={action} className="flex flex-col gap-3" noValidate>
-      <label htmlFor="group-name" className="text-sm font-medium">
+    <form action={action} className="flex w-full flex-col gap-2" noValidate>
+      <label htmlFor="group-name" className="text-sm font-bold">
         {t("nameLabel")}
       </label>
       <input
@@ -46,7 +46,7 @@ export function NewGroupForm({
         {nameError && t(`error.${nameError}`)}
       </p>
 
-      <label htmlFor="group-currency" className="text-sm font-medium">
+      <label htmlFor="group-currency" className="text-sm font-bold">
         {t("currencyLabel")}
       </label>
       <select
@@ -76,7 +76,7 @@ export function NewGroupForm({
         {currencyError && t(`error.${currencyError}`)}
       </p>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>
           {t("submit")}
         </Button>

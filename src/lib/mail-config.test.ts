@@ -5,6 +5,7 @@ import {
   DEFAULT_SMTP_URL,
   SMTP_TIMEOUTS,
   appUrl,
+  localMailCatcherUrl,
   mailConfig,
   smtpTransportOptions,
 } from "./mail-config";
@@ -83,5 +84,62 @@ describe("appUrl", () => {
       "APP_URL must start with http:// or https://",
     );
     expect(() => appUrl({ APP_URL: "localhost:3000/x y" })).toThrow();
+  });
+});
+
+describe("localMailCatcherUrl", () => {
+  it("points at the catcher on port 8025 with the default SMTP_URL", () => {
+    expect(localMailCatcherUrl({})).toBe("http://localhost:8025");
+    expect(localMailCatcherUrl({ SMTP_URL: "" })).toBe("http://localhost:8025");
+  });
+
+  it.each([
+    "smtp://localhost:1025",
+    "smtp://LOCALHOST:2525",
+    "smtp://127.0.0.1:1025",
+    "smtp://[::1]:1025",
+    "smtps://user:secret@localhost:465",
+  ])("shows the hint for the loopback host in %s", (smtpUrl) => {
+    expect(localMailCatcherUrl({ SMTP_URL: smtpUrl })).toBe("http://localhost:8025");
+  });
+
+  it.each([
+    "smtps://user:secret@smtp.example.com:465",
+    "smtp://mailpit:1025",
+    "smtp://127.0.0.2:1025",
+    "smtp://localhost.example.com:1025",
+    "smtp://192.168.1.10:1025",
+  ])("hides the hint for the other host in %s", (smtpUrl) => {
+    expect(
+      localMailCatcherUrl({ SMTP_URL: smtpUrl, MAIL_UI_URL: "http://localhost:8025" }),
+    ).toBeNull();
+  });
+
+  it("hides the hint when SMTP_URL is invalid instead of throwing", () => {
+    expect(localMailCatcherUrl({ SMTP_URL: "not a url" })).toBeNull();
+    expect(localMailCatcherUrl({ SMTP_URL: "http://localhost:1025" })).toBeNull();
+  });
+
+  it("uses MAIL_UI_PORT for the default address", () => {
+    expect(localMailCatcherUrl({ MAIL_UI_PORT: "18025" })).toBe("http://localhost:18025");
+    expect(localMailCatcherUrl({ MAIL_UI_PORT: " " })).toBe("http://localhost:8025");
+  });
+
+  it.each(["0", "65536", "80a", "-1", "localhost:1"])(
+    "falls back to 8025 for the invalid MAIL_UI_PORT %s",
+    (port) => {
+      expect(localMailCatcherUrl({ MAIL_UI_PORT: port })).toBe("http://localhost:8025");
+    },
+  );
+
+  it("prefers MAIL_UI_URL over MAIL_UI_PORT", () => {
+    expect(
+      localMailCatcherUrl({ MAIL_UI_URL: "http://mail.localhost:9000/", MAIL_UI_PORT: "18025" }),
+    ).toBe("http://mail.localhost:9000/");
+  });
+
+  it("hides the hint for a MAIL_UI_URL that is not http or https", () => {
+    expect(localMailCatcherUrl({ MAIL_UI_URL: "javascript:alert(1)" })).toBeNull();
+    expect(localMailCatcherUrl({ MAIL_UI_URL: "not a url" })).toBeNull();
   });
 });

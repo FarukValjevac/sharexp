@@ -1,9 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { Page } from "@playwright/test";
-import { expect, requestLink, signIn, test, uniqueEmail } from "./auth";
+import { accountMenu, expect, requestLink, signIn, signOut, test, uniqueEmail } from "./auth";
 import { latestLinkFor } from "./mail";
-
-const signOutButton = (page: Page) => page.getByRole("button", { name: "Sign out" });
 
 test("signs in through the mailed link and returns to the next path", async ({ page }) => {
   const email = uniqueEmail();
@@ -14,26 +11,36 @@ test("signs in through the mailed link and returns to the next path", async ({ p
   // Opening the link alone does not sign in; the button does.
   await page.goto(link);
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to sharexp" })).toBeVisible();
-  await expect(signOutButton(page)).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL("/?from=mail");
   await expect(page.getByText(email)).toBeVisible();
   await page.reload();
-  await expect(signOutButton(page)).toBeVisible();
+  await expect(accountMenu(page)).toBeVisible();
 });
 
 test("shows the same page for a known and an unknown address", async ({ page }) => {
   const known = uniqueEmail();
   await signIn(page, known);
-  await signOutButton(page).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await signOut(page);
 
   for (const email of [known, uniqueEmail()]) {
     await page.goto("/sign-in");
     await requestLink(page, email);
     await expect(page).toHaveURL("/sign-in/check-email");
   }
+});
+
+test("points at the local mail catcher while mail goes to this machine", async ({ page }) => {
+  // The e2e server sends to the catcher on localhost, so the hint is shown.
+  await page.goto("/sign-in");
+  await requestLink(page, uniqueEmail());
+  await expect(page).toHaveURL("/sign-in/check-email");
+  await expect(page.getByText("Open the local mail catcher at")).toBeVisible();
+  const link = page.getByRole("link", { name: /^http:\/\/localhost:\d+\/?$/ });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", (await link.textContent()) ?? "");
 });
 
 test("shows an error next to the field for an invalid address", async ({ page }) => {
@@ -53,7 +60,7 @@ test("refuses a link that was already used", async ({ page, browser }) => {
   const link = await requestLink(page, email);
   await page.goto(link);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(signOutButton(page)).toBeVisible();
+  await expect(accountMenu(page)).toBeVisible();
 
   const other = await browser.newPage();
   await other.goto(link);
@@ -62,7 +69,7 @@ test("refuses a link that was already used", async ({ page, browser }) => {
     other.getByRole("heading", { level: 1, name: "This sign-in link does not work" }),
   ).toBeVisible();
   await expect(other.getByText("The link was already used.")).toBeVisible();
-  await expect(signOutButton(other)).toHaveCount(0);
+  await expect(accountMenu(other)).toHaveCount(0);
   await other.close();
 });
 
@@ -70,7 +77,7 @@ test("refuses an unknown or malformed link", async ({ page }) => {
   await page.goto(`/sign-in/verify?token=${randomBytes(32).toString("base64url")}`);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The link is not valid.")).toBeVisible();
-  await expect(signOutButton(page)).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
 
   await page.goto("/sign-in/verify?token=short");
   await expect(
@@ -84,14 +91,13 @@ test("signing out ends the session, also for a copy of the old cookie", async ({
   const session = (await page.context().cookies()).find((c) => c.name === "sharexp_session");
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
 
-  await signOutButton(page).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await signOut(page);
   expect((await page.context().cookies()).map((c) => c.name)).not.toContain("sharexp_session");
 
   // The session row is gone, so replaying the old cookie does not sign in again.
   await page.context().addCookies([session!]);
   await page.reload();
-  await expect(signOutButton(page)).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
 });
 
 test("signing in as someone else ends the session that was open", async ({
@@ -119,7 +125,7 @@ test("signing in as someone else ends the session that was open", async ({
   const old = await replay.newPage();
   await old.goto("/");
   await expect(old.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(signOutButton(old)).toHaveCount(0);
+  await expect(accountMenu(old)).toHaveCount(0);
   await replay.close();
 });
 
@@ -127,10 +133,8 @@ test("signs in and out by keyboard", async ({ page }) => {
   const email = uniqueEmail();
   await page.goto("/sign-in");
 
-  // Header controls come first: language, theme, then the email field.
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // Header controls come first: the logo link, language, theme, then the email field.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email")).toBeFocused();
   await page.keyboard.type(email);
   await page.keyboard.press("Enter");
@@ -138,19 +142,48 @@ test("signs in and out by keyboard", async ({ page }) => {
 
   await page.goto(await latestLinkFor(email));
   const confirm = page.getByRole("button", { name: "Sign in" });
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(confirm).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByText(email)).toBeVisible();
 
   // After the client-side redirect the Tab start point is not the top of the page, so tab until the
-  // button has focus (at most once round the page's controls).
-  const signOut = signOutButton(page);
+  // account menu has focus (at most once round the page's controls), open it with Enter and tab to
+  // "Sign out", the menu's last control.
+  const menu = accountMenu(page);
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press("Tab");
-    if (await signOut.evaluate((el) => el === document.activeElement)) break;
+    if (await menu.evaluate((el) => el === document.activeElement)) break;
   }
-  await expect(signOut).toBeFocused();
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const signOutButton = page.getByRole("button", { name: "Sign out" });
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  await expect(signOutButton).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("the account menu opens by keyboard and closes with Escape", async ({ page }) => {
+  await signIn(page, uniqueEmail());
+  const menu = accountMenu(page);
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  for (const control of [
+    page.getByRole("link", { name: "Account", exact: true }),
+    page.getByRole("button", { name: "Switch language to Deutsch" }),
+    page.getByRole("button", { name: "Dark mode" }),
+    page.getByRole("button", { name: "Sign out" }),
+  ]) {
+    await expect(control).toBeVisible();
+  }
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Account", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden();
 });

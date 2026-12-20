@@ -13,6 +13,19 @@ Next.js 16 (App Router, React 19), TypeScript strict, Tailwind 4 + shadcn/ui, Dr
 - `src/app/`: pages, `layout.tsx`, route handlers (`api/health/route.ts`). Keep logic in a plain file beside the
   route (`health.ts`) so Vitest can test it without Next.
 - `src/components/`: app components. `src/components/ui/` is shadcn/ui output; add with the shadcn CLI, don't restyle.
+  The look comes from the tokens in `src/app/globals.css` (colours for light and dark incl. `positive`,
+  `negative`, `warning`, the violet `band` and yellow `highlight`, avatar colours, type scale `text-display`,
+  `text-title`, `text-heading`, radius, hard offset shadows, `max-w-shell` and `px-gutter`, the `phone:`
+  variant for ≤ 640 px). Use `Amount` for signed money (sign and optional word, never colour alone),
+  `UserAvatar` for a user's initials, `EmptyState` for an empty list, `PageSkeleton` in `loading.tsx`.
+- App shell: `SiteHeader` (logo, `AccountMenu` or, signed out, language and theme), `SiteFooter` (privacy
+  link), `Toaster` (sonner) in the root layout; `src/app/groups/[id]/layout.tsx` adds `GroupNav` (overview,
+  expenses, activity, settle up = `/groups/[id]#settle-up`; `aria-current="page"` from `activeGroupNavItem` in
+  `src/lib/groups/nav.ts`), a bar fixed to the bottom on phones; it also calls `requireMembership`, above every
+  loading boundary, so non-members get a real 404. `error.tsx` (`ErrorPanel`) sits in `src/app/` and
+  `src/app/groups/[id]/`. `loading.tsx` streams the page and turns a later `notFound()` into a 200, so it
+  lives only in route groups whose pages never call `notFound()` themselves: `groups/[id]/(overview)/`,
+  `groups/[id]/expenses/(list)/`, `groups/[id]/activity/`.
 - `src/db/`: `client.ts` (one pool per process, `db`, `pingDb`), `schema.ts` (tables), `url.ts`, `load-env.ts`.
 - `drizzle/`: generated SQL migrations and `meta/`. `scripts/seed.ts`: seed data.
 - `src/i18n/`: `locales.ts`, `request.ts` (next-intl config), `actions.ts` (`setLocale`). `messages/en.json`, `de.json`.
@@ -108,7 +121,8 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   page with a POST "Sign in" button, so mail scanners that open the link do not use it up; errors at
   `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`.
   The request logic is pure in `sign-in-request.ts` (never looks up accounts, so known and unknown
-  addresses get the same answer). `SiteHeader` in the root layout shows the email and "Sign out".
+  addresses get the same answer). `SiteHeader` in the root layout shows the account menu (`AccountMenu`: the
+  email as a disclosure button; account link, language, theme and "Sign out" inside).
 - Pages that need a user call `requireUser(path)`; server actions call `getCurrentUser()` and fail if null.
 - Client IP for the per-IP limit comes from `clientIpKey` (`client-ip.ts`). Next.js passes a client-sent
   `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` (a proxy in front appends the real
@@ -197,6 +211,10 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
 - Locally `SMTP_URL` defaults to Mailpit (`smtp://localhost:1025`), started with Postgres by `npm run db:up`. Its
   web UI and API are on http://localhost:8025. Host ports: `MAIL_SMTP_PORT`, `MAIL_UI_PORT` (bound to 127.0.0.1,
   read from `.env` or the shell like `DB_PORT`). All names are in `.env.example`.
+- `/sign-in/check-email` links to the catcher only when `localMailCatcherUrl()` (`mail-config.ts`) returns an
+  address: `SMTP_URL` (or its default) on `localhost`, `127.0.0.1` or `::1`, decided by the host and never by
+  `NODE_ENV` (the e2e production build also uses the catcher). Address: `MAIL_UI_URL`, else
+  `http://localhost:<MAIL_UI_PORT or 8025>`.
 - E2E: read mail with `latestLinkFor(email)` and clean up with `deleteMessagesFor(email)` from `e2e/mail.ts`
   (Mailpit API at `MAILPIT_URL`). Use a unique `<uuid>@example.test` per test; never delete all messages.
   `playwright.config.ts` sets `APP_URL` to the e2e server.
@@ -407,7 +425,7 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
 
 ## Account and data export
 
-- `/account` (`src/app/account/page.tsx`, `requireUser("/account")`) is linked from the header ("Account") and
+- `/account` (`src/app/account/page.tsx`, `requireUser("/account")`) is linked from the header's account menu ("Account") and
   offers "Export my data": a plain `<a download>` to `GET /account/export` (`route.ts`), which answers 404
   signed out and otherwise a JSON attachment (`sharexp-data-<date>.json`, `cache-control: no-store`).
 - `buildDataExport` (`src/lib/account/export.ts`, pure, unit-tested) shapes the file: `formatVersion: 1`,

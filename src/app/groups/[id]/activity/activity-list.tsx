@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ActivityPage } from "@/lib/activity/queries";
+import { UserAvatar } from "@/components/user-avatar";
 import { formatMoney } from "@/lib/money";
 import { getUserLabel } from "@/lib/users/display-server";
 
@@ -23,10 +24,19 @@ export async function ActivityList({ items }: Pick<ActivityPage, "items">) {
     formatMoney(amountMinor, currency, locale);
 
   return (
-    <ul className="flex w-full flex-col gap-1">
+    <ul className="flex w-full flex-col divide-y-2">
       {items.map((item) => (
-        <li key={`${item.type}-${item.entry.id}`} className="flex flex-wrap items-baseline gap-x-3">
-          <span className="break-words">
+        <li
+          key={`${item.type}-${item.entry.id}`}
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 py-2.5"
+        >
+          <UserAvatar
+            userId={item.entry.actorId}
+            label={user(item.entry.actorEmail)}
+            size="sm"
+            className="row-span-2 mt-0.5"
+          />
+          <span className="font-semibold break-words">
             {item.type === "expense"
               ? t("entry", {
                   kind: item.entry.kind,

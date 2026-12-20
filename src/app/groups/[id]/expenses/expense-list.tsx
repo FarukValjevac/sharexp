@@ -1,11 +1,12 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import type { ExpenseListItem } from "@/lib/expenses/queries";
 import { formatMoney } from "@/lib/money";
 import { getUserLabel } from "@/lib/users/display-server";
 
-/** The group's expenses with amount, date, payer and edit and delete links. */
+/** The group's expenses with payer, date, amount (right-aligned) and edit and delete links. */
 export async function ExpenseList({
   groupId,
   expenses,
@@ -22,48 +23,64 @@ export async function ExpenseList({
   const spentOn = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 
   return (
-    <ul className="flex w-full flex-col divide-y">
-      {expenses.map((expense) => (
-        <li key={expense.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
-          <span className="font-medium break-words">{expense.description}</span>
-          <span className="tabular-nums">
-            {formatMoney(expense.amountMinor, expense.currency, locale)}
-            {expense.original.currency !== expense.currency &&
-              ` (${formatMoney(expense.original.amountMinor, expense.original.currency, locale, "code")})`}
-          </span>
-          <span className="text-muted-foreground text-sm">
-            {spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}
-          </span>
-          {expense.original.rateDate !== expense.spentOn && (
-            <span className="text-muted-foreground text-sm">
-              {t("expenses.rateOf", {
-                date: spentOn.format(new Date(`${expense.original.rateDate}T00:00:00Z`)),
-              })}
+    <ul className="flex w-full flex-col divide-y-2">
+      {expenses.map((expense) => {
+        const payer = user(expense.payerEmail);
+        return (
+          <li
+            key={expense.id}
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-3"
+          >
+            <UserAvatar userId={expense.paidBy} label={payer} className="mt-0.5" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span data-slot="expense-description" className="font-bold break-words">
+                {expense.description}
+              </span>
+              <span className="text-muted-foreground text-sm break-all">
+                {t("expenses.paidBy", { email: payer })}
+              </span>
+              <span className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
+                <span>{spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}</span>
+                {expense.original.rateDate !== expense.spentOn && (
+                  <span>
+                    {t("expenses.rateOf", {
+                      date: spentOn.format(new Date(`${expense.original.rateDate}T00:00:00Z`)),
+                    })}
+                  </span>
+                )}
+              </span>
+            </div>
+            <span className="flex flex-col items-end text-right tabular-nums">
+              <span className="font-extrabold whitespace-nowrap">
+                {formatMoney(expense.amountMinor, expense.currency, locale)}
+              </span>
+              {expense.original.currency !== expense.currency && (
+                <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap">
+                  {` (${formatMoney(expense.original.amountMinor, expense.original.currency, locale, "code")})`}
+                </span>
+              )}
             </span>
-          )}
-          <span className="text-muted-foreground text-sm break-all">
-            {t("expenses.paidBy", { email: user(expense.payerEmail) })}
-          </span>
-          <span className="flex gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link
-                href={`/groups/${groupId}/expenses/${expense.id}/edit`}
-                aria-label={t("expenses.editLabel", { description: expense.description })}
-              >
-                {t("expenses.edit")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link
-                href={`/groups/${groupId}/expenses/${expense.id}/delete`}
-                aria-label={t("expenses.deleteLabel", { description: expense.description })}
-              >
-                {t("expenses.delete")}
-              </Link>
-            </Button>
-          </span>
-        </li>
-      ))}
+            <span className="col-span-full flex flex-wrap justify-end gap-2 sm:col-span-1 sm:col-start-2 sm:justify-start">
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  href={`/groups/${groupId}/expenses/${expense.id}/edit`}
+                  aria-label={t("expenses.editLabel", { description: expense.description })}
+                >
+                  {t("expenses.edit")}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  href={`/groups/${groupId}/expenses/${expense.id}/delete`}
+                  aria-label={t("expenses.deleteLabel", { description: expense.description })}
+                >
+                  {t("expenses.delete")}
+                </Link>
+              </Button>
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

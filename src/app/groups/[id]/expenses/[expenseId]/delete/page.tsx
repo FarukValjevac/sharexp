@@ -9,6 +9,7 @@ import { requireMembership } from "@/lib/groups/membership";
 import { formatMoney } from "@/lib/money";
 import { pageTitle } from "@/lib/site";
 import { getUserLabel } from "@/lib/users/display-server";
+import { ConfirmPanel } from "../../../page-parts";
 
 type Props = { params: Promise<{ id: string; expenseId: string }> };
 
@@ -38,17 +39,10 @@ export default async function DeleteExpensePage({ params }: Props) {
   ]);
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight break-words">
-        {t("title", { description: expense.description })}
-      </h1>
-      <p>
-        {t("body", {
-          amount: formatMoney(expense.amountMinor, expense.currency, locale),
-          email: user(expense.payerEmail),
-        })}
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <ConfirmPanel
+      title={t("title", { description: expense.description })}
+      subtitle={group.name}
+      action={
         <form action={deleteExpense}>
           <input type="hidden" name="groupId" value={group.id} />
           <input type="hidden" name="expenseId" value={expense.id} />
@@ -56,10 +50,19 @@ export default async function DeleteExpensePage({ params }: Props) {
             {t("confirm")}
           </Button>
         </form>
+      }
+      back={
         <Button asChild variant="outline">
           <Link href={`/groups/${group.id}`}>{t("cancel")}</Link>
         </Button>
-      </div>
-    </main>
+      }
+    >
+      <p>
+        {t("body", {
+          amount: formatMoney(expense.amountMinor, expense.currency, locale),
+          email: user(expense.payerEmail),
+        })}
+      </p>
+    </ConfirmPanel>
   );
 }

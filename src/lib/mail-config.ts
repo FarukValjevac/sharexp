@@ -61,3 +61,35 @@ export function appUrl(env: Env = process.env): string {
   }
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
+
+/** SMTP hosts that mean "this machine": only then is the mail catcher worth pointing at. */
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+export const DEFAULT_MAIL_UI_PORT = 8025;
+
+/**
+ * Web address of the local mail catcher, or null when mail goes to another host or the settings are invalid.
+ * Decided by the SMTP host, not by NODE_ENV: the production build in the e2e run also sends to the catcher.
+ * The address is `MAIL_UI_URL` if set (http or https only), otherwise `http://localhost:<MAIL_UI_PORT or 8025>`.
+ */
+export function localMailCatcherUrl(env: Env = process.env): string | null {
+  let smtpHost: string;
+  try {
+    smtpHost = new URL(mailConfig(env).smtpUrl).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!LOOPBACK_HOSTS.has(smtpHost)) return null;
+
+  const uiUrl = env.MAIL_UI_URL?.trim();
+  if (uiUrl) {
+    try {
+      const url = new URL(uiUrl);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+  const port = Number(env.MAIL_UI_PORT?.trim().match(/^\d{1,5}$/)?.[0]);
+  const validPort = Number.isInteger(port) && port >= 1 && port <= 65535;
+  return `http://localhost:${validPort ? port : DEFAULT_MAIL_UI_PORT}`;
+}

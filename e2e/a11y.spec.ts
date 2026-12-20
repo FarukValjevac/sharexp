@@ -17,6 +17,27 @@ async function hrefOf(page: Page, name: string | RegExp): Promise<string> {
   return href!;
 }
 
+/** Phone and desktop widths a page must fit without scrolling sideways. */
+const WIDTHS = [375, 1440];
+
+/** One line per width at which the open page scrolls horizontally; the viewport is restored after. */
+async function overflowAt(page: Page, where: string): Promise<string[]> {
+  const original = page.viewportSize();
+  const found: string[] = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: original?.height ?? 800 });
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    if (scrollWidth > innerWidth) {
+      found.push(`${where}: scrolls horizontally at ${width} px (${scrollWidth} > ${innerWidth})`);
+    }
+  }
+  if (original) await page.setViewportSize(original);
+  return found;
+}
+
 /** Runs axe on every path in every locale and theme; returns one line per violation. */
 async function violationsOn(context: BrowserContext, paths: string[]): Promise<string[]> {
   const page = await context.newPage();
@@ -35,6 +56,8 @@ async function violationsOn(context: BrowserContext, paths: string[]): Promise<s
           const targets = v.nodes.map((n) => n.target.join(" ")).join(", ");
           found.push(`${locale} ${theme} ${path}: ${v.id} (${v.impact}) at ${targets}`);
         }
+        // The theme changes no widths: check horizontal scrolling once per locale.
+        if (theme === "light") found.push(...(await overflowAt(page, `${locale} ${path}`)));
       }
     }
   }
@@ -42,7 +65,7 @@ async function violationsOn(context: BrowserContext, paths: string[]): Promise<s
   return found;
 }
 
-test("every page has no WCAG 2.1 A/AA violations in EN and DE, light and dark", async ({
+test("every page has no WCAG 2.1 A/AA violations in EN and DE, light and dark, and fits 375 and 1440 px", async ({
   browser,
   page,
   extraHTTPHeaders,

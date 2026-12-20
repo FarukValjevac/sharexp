@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, signIn, test } from "./auth";
+import { accountMenu, expect, openAccountMenu, signIn, test } from "./auth";
 import {
   addExpense,
   addPayment,
@@ -32,7 +32,8 @@ test("a creator deletes their account after settling up; the group keeps their h
   await addExpense(page, { description: "Firewood", amount: "90.00" });
 
   // Refused while my balance is not zero: the page names the group and the amount.
-  await page.getByRole("link", { name: "Account" }).click();
+  await openAccountMenu(page);
+  await page.getByRole("link", { name: "Account", exact: true }).click();
   await page.getByRole("link", { name: "Delete my account" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "You cannot delete your account yet" }),
@@ -56,7 +57,7 @@ test("a creator deletes their account after settling up; the group keeps their h
   await expect(page.getByRole("heading", { level: 1, name: "Delete your account?" })).toBeVisible();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: "Account" })).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
 
   // Bea joined first, so she is the creator now; the others' balances did not change.
   await bea.page.reload();

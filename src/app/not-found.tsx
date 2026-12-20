@@ -1,6 +1,8 @@
+import { SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { FocusCard } from "@/components/focus-card";
 import { Button } from "@/components/ui/button";
 import { pageTitle } from "@/lib/site";
 
@@ -12,12 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NotFound() {
   const t = await getTranslations("NotFound");
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p>{t("body")}</p>
+    <FocusCard icon={SearchX} tone="warning">
+      <h1 className="text-title">{t("title")}</h1>
+      <p className="text-muted-foreground">{t("body")}</p>
       <Button asChild variant="outline">
         <Link href="/">{t("home")}</Link>
       </Button>
-    </main>
+    </FocusCard>
   );
 }

@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -25,10 +26,15 @@ const RETENTION = ["groups", "sessions", "tokens", "requests", "rates"] as const
 export default async function PrivacyPage() {
   const t = await getTranslations("Privacy");
   return (
-    <main className="flex flex-1 flex-col gap-8 pt-12 pb-24">
-      <div className="flex flex-col gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-        <p>{t("intro")}</p>
+    <main className="flex flex-1 flex-col gap-6 pt-12 pb-24">
+      <div className="flex items-start gap-4">
+        <span className="bg-highlight text-highlight-foreground border-ink grid size-12 shrink-0 place-items-center rounded-md border-2">
+          <ShieldCheck aria-hidden className="size-6" />
+        </span>
+        <div className="flex max-w-prose flex-col gap-3">
+          <h1 className="text-title">{t("title")}</h1>
+          <p className="text-muted-foreground text-lg">{t("intro")}</p>
+        </div>
       </div>
       <Section id="stored" heading={t("stored.heading")}>
         <ul className="flex list-disc flex-col gap-2 pl-6">
@@ -68,8 +74,11 @@ export default async function PrivacyPage() {
 
 function Section({ id, heading, children }: { id: string; heading: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl font-semibold">
+    <section
+      aria-labelledby={id}
+      className="bg-card text-card-foreground border-ink flex max-w-3xl flex-col gap-3 rounded-lg border-2 p-6"
+    >
+      <h2 id={id} className="text-heading">
         {heading}
       </h2>
       {children}

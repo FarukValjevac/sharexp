@@ -11,9 +11,9 @@ import type { PaymentParty } from "@/lib/payments/records";
 import { displayUser } from "@/lib/users/display";
 import { cn } from "@/lib/utils";
 
-const fieldClass =
-  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px]";
-const errorClass = "text-destructive min-h-5 text-sm";
+import { errorClass, fieldClass, labelClass } from "../page-parts";
+
+const field = "flex min-w-0 flex-col gap-1";
 
 type Props = {
   action: (state: PaymentFormState, form: FormData) => Promise<PaymentFormState>;
@@ -52,8 +52,8 @@ export function PaymentForm({
   });
 
   const partySelect = (name: "from" | "to", error: string | undefined) => (
-    <>
-      <label htmlFor={`payment-${name}`} className="text-sm font-medium">
+    <div className={field}>
+      <label htmlFor={`payment-${name}`} className={labelClass}>
         {t(name)}
       </label>
       <select
@@ -74,72 +74,83 @@ export function PaymentForm({
       <p id={`payment-${name}-error`} role="alert" className={errorClass}>
         {error && t(`error.${name}.${error}`)}
       </p>
-    </>
+    </div>
   );
 
   return (
     // Remount after each failed attempt, so every field (selects included) shows the values sent.
-    <form key={state?.attempt ?? 0} action={formAction} className="flex flex-col gap-3" noValidate>
+    <form
+      key={state?.attempt ?? 0}
+      action={formAction}
+      className="bg-card grid w-full min-w-0 gap-x-4 gap-y-2 rounded-xl border-2 p-4 shadow-sm sm:grid-cols-2 sm:p-6"
+      noValidate
+    >
       <input type="hidden" name="groupId" value={groupId} />
       {paymentId && <input type="hidden" name="paymentId" value={paymentId} />}
 
       {partySelect("from", errors.from)}
       {partySelect("to", errors.to)}
 
-      <label htmlFor="payment-amount" className="text-sm font-medium">
-        {t("amount", { currency })}
-      </label>
-      <input
-        id="payment-amount"
-        name="amount"
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        defaultValue={values.amount}
-        {...described("payment-amount", errors.amount)}
-        className={fieldClass}
-      />
-      <p id="payment-amount-error" role="alert" className={errorClass}>
-        {errors.amount && t(`error.amount.${errors.amount}`, { digits })}
-      </p>
+      <div className={field}>
+        <label htmlFor="payment-amount" className={labelClass}>
+          {t("amount", { currency })}
+        </label>
+        <input
+          id="payment-amount"
+          name="amount"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          defaultValue={values.amount}
+          {...described("payment-amount", errors.amount)}
+          className={cn(fieldClass, "text-lg font-bold tabular-nums")}
+        />
+        <p id="payment-amount-error" role="alert" className={errorClass}>
+          {errors.amount && t(`error.amount.${errors.amount}`, { digits })}
+        </p>
+      </div>
 
-      <label htmlFor="payment-date" className="text-sm font-medium">
-        {t("date")}
-      </label>
-      <input
-        id="payment-date"
-        name="paidOn"
-        type="date"
-        min={FIRST_DATE}
-        max={LAST_DATE}
-        defaultValue={values.paidOn}
-        {...described("payment-date", errors.paidOn)}
-        className={cn(fieldClass, "w-fit")}
-      />
-      <p id="payment-date-error" role="alert" className={errorClass}>
-        {errors.paidOn && t("error.date")}
-      </p>
+      <div className={field}>
+        <label htmlFor="payment-date" className={labelClass}>
+          {t("date")}
+        </label>
+        <input
+          id="payment-date"
+          name="paidOn"
+          type="date"
+          min={FIRST_DATE}
+          max={LAST_DATE}
+          defaultValue={values.paidOn}
+          {...described("payment-date", errors.paidOn)}
+          className={fieldClass}
+        />
+        <p id="payment-date-error" role="alert" className={errorClass}>
+          {errors.paidOn && t("error.date")}
+        </p>
+      </div>
 
-      <label htmlFor="payment-note" className="text-sm font-medium">
-        {t("note")}
-      </label>
-      <input
-        id="payment-note"
-        name="note"
-        type="text"
-        autoComplete="off"
-        defaultValue={values.note}
-        {...described("payment-note", errors.note, "payment-note-hint")}
-        className={fieldClass}
-      />
-      <p id="payment-note-hint" className="text-muted-foreground text-sm">
-        {t("noteHint")}
-      </p>
-      <p id="payment-note-error" role="alert" className={errorClass}>
-        {errors.note && t(`error.note.${errors.note}`)}
-      </p>
+      <div className={cn(field, "sm:col-span-2")}>
+        <label htmlFor="payment-note" className={labelClass}>
+          {t("note")}
+        </label>
+        <input
+          id="payment-note"
+          name="note"
+          type="text"
+          autoComplete="off"
+          defaultValue={values.note}
+          {...described("payment-note", errors.note, "payment-note-hint")}
+          className={fieldClass}
+        />
+        <p id="payment-note-hint" className="text-muted-foreground text-sm">
+          {t("noteHint")}
+        </p>
+        <p id="payment-note-error" role="alert" className={errorClass}>
+          {errors.note && t(`error.note.${errors.note}`)}
+        </p>
+      </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 pt-2 sm:col-span-2">
         <Button type="submit" disabled={pending}>
           {submitLabel}
         </Button>

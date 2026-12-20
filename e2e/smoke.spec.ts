@@ -29,7 +29,9 @@ test("language switches to German by keyboard, persists across a reload and swit
     (window as unknown as { __noReload?: boolean }).__noReload = true;
   });
 
-  // The switcher is the first control in the Tab order.
+  // The switcher is the first control in the Tab order after the logo link.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "sharexp" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Switch language to Deutsch" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -64,7 +66,8 @@ test("dark mode toggles by keyboard and persists across a reload", async ({ page
   await expect(html(page)).not.toHaveClass(/\bdark\b/);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 
-  // The toggle comes right after the language switcher in the Tab order.
+  // The toggle comes right after the logo link and the language switcher in the Tab order.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Switch language to Deutsch" })).toBeFocused();
   await page.keyboard.press("Tab");

@@ -7,8 +7,12 @@
     "signInInvite": "Melde dich mit deiner E-Mail-Adresse an, um Ausgaben zu teilen.",
     "signIn": "Anmelden",
     "yourGroups": "Deine Gruppen",
+    "noGroupsTitle": "Noch keine Gruppen",
     "noGroups": "Du bist noch in keiner Gruppe. Lege eine an, um Ausgaben zu teilen.",
-    "newGroup": "Neue Gruppe"
+    "newGroup": "Neue Gruppe",
+    "owed": "du bekommst",
+    "owe": "du schuldest",
+    "settled": "ausgeglichen"
   },
   "NewGroup": {
     "title": "Neue Gruppe",
@@ -32,6 +36,14 @@
     "you": "du",
     "allGroups": "Alle Gruppen",
     "exportCsv": "Als CSV exportieren",
+    "summary": {
+      "title": "Dein Saldo",
+      "owed": "du bekommst Geld",
+      "owe": "du schuldest",
+      "settled": "alles ausgeglichen",
+      "members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+      "expenses": "{count, plural, one {# Ausgabe} other {# Ausgaben}}"
+    },
     "expenses": {
       "title": "Ausgaben",
       "add": "Ausgabe hinzufügen",
@@ -314,7 +326,6 @@
     "home": "Zur Startseite"
   },
   "Header": {
-    "signedInAs": "Angemeldet als",
     "account": "Konto",
     "signOut": "Abmelden"
   },
@@ -356,7 +367,8 @@
   "CheckEmail": {
     "title": "Schau in dein Postfach",
     "body": "Wenn die Adresse gültig ist, ist ein Anmeldelink unterwegs. Öffne ihn auf diesem Gerät, um dich anzumelden.",
-    "hint": "Der Link funktioniert einmal und läuft nach 15 Minuten ab."
+    "hint": "Der Link funktioniert einmal und läuft nach 15 Minuten ab.",
+    "localMail": "Öffne den lokalen Mail-Catcher unter <link>{url}</link>."
   },
   "Verify": {
     "title": "Bei sharexp anmelden",
@@ -383,6 +395,24 @@
   },
   "Footer": {
     "privacy": "Datenschutz"
+  },
+  "Shell": {
+    "accountMenu": "Kontomenü",
+    "groupNav": "Gruppe",
+    "nav": {
+      "overview": "Übersicht",
+      "expenses": "Ausgaben",
+      "activity": "Aktivität",
+      "settle": "Ausgleichen"
+    },
+    "tagline": "Kosten teilen, Freunde bleiben",
+    "loading": "Wird geladen …",
+    "error": {
+      "title": "Etwas ist schiefgelaufen",
+      "body": "Diese Seite konnte nicht angezeigt werden. Versuche es noch einmal oder geh zurück zu deinen Gruppen.",
+      "retry": "Noch einmal versuchen",
+      "home": "Zu deinen Gruppen"
+    }
   },
   "Privacy": {
     "title": "Datenschutz",

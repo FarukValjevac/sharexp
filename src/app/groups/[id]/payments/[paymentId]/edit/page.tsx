@@ -9,6 +9,7 @@ import { storedPaymentValues } from "@/lib/payments/payment-form";
 import { getPayment } from "@/lib/payments/queries";
 import { partiesOnPayment } from "@/lib/payments/records";
 import { pageTitle } from "@/lib/site";
+import { PageHeading } from "../../../page-parts";
 import { PaymentForm } from "../../payment-form";
 
 type Props = { params: Promise<{ id: string; paymentId: string }> };
@@ -37,9 +38,8 @@ export default async function EditPaymentPage({ params }: Props) {
   ]);
 
   return (
-    <main className="flex flex-1 flex-col gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 pt-8 pb-24">
+      <PageHeading title={t("title")} subtitle={group.name} />
       <PaymentForm
         action={updatePayment}
         groupId={group.id}

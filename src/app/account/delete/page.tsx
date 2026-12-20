@@ -1,6 +1,8 @@
+import { CircleAlert, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { FocusCard } from "@/components/focus-card";
 import { Button } from "@/components/ui/button";
 import { deleteMyAccount } from "@/lib/account/actions";
 import { canDeleteAccount } from "@/lib/account/delete";
@@ -33,13 +35,16 @@ export default async function DeleteAccountPage() {
 
   if (!decision.allowed) {
     return (
-      <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("refusedTitle")}</h1>
-        <p>{t("refusedBody")}</p>
-        <ul className="flex flex-col gap-1">
+      <FocusCard icon={CircleAlert} tone="warning">
+        <h1 className="text-title">{t("refusedTitle")}</h1>
+        <p className="text-muted-foreground">{t("refusedBody")}</p>
+        <ul className="flex w-full flex-col gap-2">
           {decision.groups.map((group) => (
             // Plain text: a former group's page is not open to the user any more.
-            <li key={group.groupId} className="break-words">
+            <li
+              key={group.groupId}
+              className="bg-muted rounded-md border-2 border-transparent px-3 py-2 font-semibold break-words"
+            >
               {t("refusedLine", {
                 group: group.name,
                 direction: group.balanceMinor < 0 ? "owe" : "owed",
@@ -49,15 +54,15 @@ export default async function DeleteAccountPage() {
           ))}
         </ul>
         {back}
-      </main>
+      </FocusCard>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p>{t("body")}</p>
-      <div className="flex flex-wrap gap-2">
+    <FocusCard icon={Trash2} tone="negative">
+      <h1 className="text-title">{t("title")}</h1>
+      <p className="text-muted-foreground">{t("body")}</p>
+      <div className="flex flex-wrap gap-3">
         <form action={deleteMyAccount}>
           <Button type="submit" variant="destructive">
             {t("confirm")}
@@ -65,6 +70,6 @@ export default async function DeleteAccountPage() {
         </form>
         {back}
       </div>
-    </main>
+    </FocusCard>
   );
 }

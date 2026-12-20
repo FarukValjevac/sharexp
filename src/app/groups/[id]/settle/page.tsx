@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import { requireMembership } from "@/lib/groups/membership";
 import { formatMoney } from "@/lib/money";
@@ -17,6 +19,7 @@ import {
 } from "@/lib/settle/suggestions";
 import { pageTitle } from "@/lib/site";
 import { getUserLabel } from "@/lib/users/display-server";
+import { ConfirmPanel } from "../page-parts";
 import { ConfirmButton } from "./confirm-button";
 
 type Props = {
@@ -54,17 +57,10 @@ export default async function SettleUpPage({ params, searchParams }: Props) {
     isMember || email === null ? user(email) : t("former", { email });
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
-      <p className="break-words">
-        {t("body", {
-          from: person(from),
-          to: person(to),
-          amount: formatMoney(amountMinor, group.currency, locale),
-        })}
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <ConfirmPanel
+      title={t("title")}
+      subtitle={group.name}
+      action={
         <form action={markTransferPaid}>
           <input type="hidden" name="groupId" value={group.id} />
           <input type="hidden" name="from" value={from.userId} />
@@ -72,10 +68,31 @@ export default async function SettleUpPage({ params, searchParams }: Props) {
           <input type="hidden" name="amount" value={amountMinor} />
           <ConfirmButton label={t("confirm")} />
         </form>
+      }
+      back={
         <Button asChild variant="outline">
           <Link href={`/groups/${group.id}`}>{t("cancel")}</Link>
         </Button>
+      }
+    >
+      <div className="bg-muted flex flex-wrap items-center justify-center gap-3 rounded-lg p-4">
+        <span className="flex min-w-0 items-center gap-2 font-bold">
+          <UserAvatar userId={from.userId} label={person(from)} />
+          <span className="break-all">{person(from)}</span>
+        </span>
+        <ArrowRight aria-hidden className="size-5 shrink-0" />
+        <span className="flex min-w-0 items-center gap-2 font-bold">
+          <UserAvatar userId={to.userId} label={person(to)} />
+          <span className="break-all">{person(to)}</span>
+        </span>
       </div>
-    </main>
+      <p>
+        {t("body", {
+          from: person(from),
+          to: person(to),
+          amount: formatMoney(amountMinor, group.currency, locale),
+        })}
+      </p>
+    </ConfirmPanel>
   );
 }

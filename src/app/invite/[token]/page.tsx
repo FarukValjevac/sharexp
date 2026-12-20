@@ -1,7 +1,9 @@
+import { LinkIcon, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FocusCard } from "@/components/focus-card";
 import { Button } from "@/components/ui/button";
 import { signInPath } from "@/lib/auth/safe-next";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -33,26 +35,26 @@ export default async function InvitePage({ params }: Props) {
 
   if (decision.kind === "invalid") {
     return (
-      <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("invalidTitle")}</h1>
-        <p>{t("invalidBody")}</p>
+      <FocusCard icon={LinkIcon} tone="warning">
+        <h1 className="text-title">{t("invalidTitle")}</h1>
+        <p className="text-muted-foreground">{t("invalidBody")}</p>
         <Button asChild variant="outline">
           <Link href="/">{t("home")}</Link>
         </Button>
-      </main>
+      </FocusCard>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight break-words">
-        {t("joinTitle", { group: decision.groupName })}
-      </h1>
-      <p>{t("joinIntro")}</p>
-      <form action={acceptInvite}>
+    <FocusCard icon={UsersRound}>
+      <h1 className="text-title break-words">{t("joinTitle", { group: decision.groupName })}</h1>
+      <p className="text-muted-foreground">{t("joinIntro")}</p>
+      <form action={acceptInvite} className="w-full">
         <input type="hidden" name="token" value={token} />
-        <Button type="submit">{t("join", { group: decision.groupName })}</Button>
+        <Button type="submit" size="lg" className="h-auto max-w-full py-2 whitespace-normal">
+          {t("join", { group: decision.groupName })}
+        </Button>
       </form>
-    </main>
+    </FocusCard>
   );
 }

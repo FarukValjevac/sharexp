@@ -1,48 +1,142 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones: up to 640 px wide. The group navigation becomes a bottom bar there. */
+@custom-variant phone (@media (width <= 640px));
 
+/*
+ * Design tokens: bold and colourful. Deep violet band, ink outlines, hard offset shadows, candy avatar
+ * colours and heavy geometric type (system fonts only, nothing is downloaded). Every colour pair used for
+ * text meets WCAG AA (4.5:1) in both themes; `e2e/a11y.spec.ts` checks every page.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Surfaces and text */
+  --background: #f4f1ff;
+  --foreground: #14112b;
+  --card: #ffffff;
+  --card-foreground: #14112b;
+  --popover: #ffffff;
+  --popover-foreground: #14112b;
+  --primary: #5b21b6;
+  --primary-foreground: #ffffff;
+  --secondary: #ede9fe;
+  --secondary-foreground: #2e1065;
+  --muted: #ede9fe;
+  --muted-foreground: #4a4566;
+  --accent: #ede9fe;
+  --accent-foreground: #2e1065;
+  --destructive: #be123c;
+  --border: #ddd5fb;
+  --input: #14112b;
+  --ring: #5b21b6;
+
+  /* Outlines and hard shadows */
+  --ink: #14112b;
+  --shadow-color: #14112b;
+
+  /* The violet band (header, group navigation, bottom bar) */
+  --band: #2e1065;
+  --band-foreground: #ffffff;
+  --band-muted: #ddd6fe;
+  --highlight: #facc15;
+  --highlight-foreground: #14112b;
+
+  /* Money and status: always shown with a sign or a word as well, never by colour alone */
+  --positive: #04704f;
+  --positive-soft: #d1fae5;
+  --positive-foreground: #04704f;
+  --negative: #be123c;
+  --negative-soft: #ffe4e6;
+  --negative-foreground: #be123c;
+  --warning: #92400e;
+  --warning-soft: #fef3c7;
+  --warning-foreground: #92400e;
+
+  /* Avatar chips; text on them is `--avatar-foreground` */
+  --avatar-1: #facc15;
+  --avatar-2: #f9a8d4;
+  --avatar-3: #5eead4;
+  --avatar-4: #fdba74;
+  --avatar-5: #a5b4fc;
+  --avatar-6: #86efac;
+  --avatar-foreground: #14112b;
+
+  --radius: 1rem;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #130a2e;
+  --foreground: #f4f1ff;
+  --card: #1e1146;
+  --card-foreground: #f4f1ff;
+  --popover: #1e1146;
+  --popover-foreground: #f4f1ff;
+  --primary: #facc15;
+  --primary-foreground: #14112b;
+  --secondary: #2e1065;
+  --secondary-foreground: #f4f1ff;
+  --muted: #2a1a5e;
+  --muted-foreground: #c4b5fd;
+  --accent: #2e1065;
+  --accent-foreground: #f4f1ff;
+  --destructive: #fb7185;
+  --border: #3d2a7a;
+  --input: #c4b5fd;
+  --ring: #facc15;
+
+  --ink: #c4b5fd;
+  --shadow-color: #6d28d9;
+
+  --band: #0b0620;
+  --band-foreground: #ffffff;
+  --band-muted: #ddd6fe;
+  --highlight: #facc15;
+  --highlight-foreground: #14112b;
+
+  --positive: #6ee7b7;
+  --positive-soft: #0b3b2c;
+  --positive-foreground: #6ee7b7;
+  --negative: #fda4af;
+  --negative-soft: #4c0519;
+  --negative-foreground: #fda4af;
+  --warning: #fcd34d;
+  --warning-soft: #422006;
+  --warning-foreground: #fcd34d;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* Type: geometric system fonts, heavy headings */
+  --font-sans: "Avenir Next", "Futura", "Montserrat", "Trebuchet MS", system-ui, sans-serif;
+  --text-display: 3rem;
+  --text-display--line-height: 1.1;
+  --text-title: 2.375rem;
+  --text-title--line-height: 1.15;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.3;
+  --font-weight-heading: 800;
+
+  /* Layout: the shell's content width and side gutter */
+  --container-shell: 70rem;
+  --spacing-gutter: 2rem;
+  --spacing-gutter-sm: 1rem;
+
+  /* Radius: 16 px cards, 12 px controls, 8 px badges */
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+
+  /* Hard offset shadows instead of soft ones */
+  --shadow-xs: 3px 3px 0 0 var(--shadow-color);
+  --shadow-sm: 5px 5px 0 0 var(--shadow-color);
+  --shadow-hard: 5px 5px 0 0 var(--shadow-color);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -55,6 +149,28 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
+  --color-band-muted: var(--band-muted);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-positive-foreground: var(--positive-foreground);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-negative-foreground: var(--negative-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-5: var(--avatar-5);
+  --color-avatar-6: var(--avatar-6);
+  --color-avatar-foreground: var(--avatar-foreground);
 }
 
 @layer base {
@@ -68,6 +184,40 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
+  h1,
+  h2,
+  h3 {
+    font-weight: var(--font-weight-heading);
+    letter-spacing: -0.02em;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+/* Room for the group navigation's bottom bar, so it never covers the footer. */
+@media (width <= 640px) {
+  body:has([data-bottom-bar]) {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * The generated shadcn/ui components stay untouched; these rules give them the ink outlines of the theme.
+ * Unlayered on purpose, so they win over the components' own border widths.
+ */
+[data-slot="card"] {
+  border: 2px solid var(--ink);
+}
+[data-slot="input"],
+[data-slot="select-trigger"] {
+  border-width: 2px;
+}
+[data-slot="button"] {
+  font-weight: 700;
+}
+[data-slot="button"].border {
+  border: 2px solid var(--ink);
 }

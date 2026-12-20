@@ -3,6 +3,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import type { ExpenseFormState } from "@/lib/expenses/actions";
 import {
@@ -15,10 +16,7 @@ import {
 import { SPLIT_MODES } from "@/lib/expenses/split";
 import { formatMoney, minorDigits } from "@/lib/money";
 import { cn } from "@/lib/utils";
-
-const fieldClass =
-  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px]";
-const errorClass = "text-destructive min-h-5 text-sm";
+import { errorClass, fieldClass, labelClass } from "../page-parts";
 
 // A participant's value field shows only for the chosen mode (CSS `:has`, no script needed).
 const VALUE_MODES: { mode: ValueMode; visible: string }[] = [
@@ -26,6 +24,10 @@ const VALUE_MODES: { mode: ValueMode; visible: string }[] = [
   { mode: "percent", visible: "group-has-[#mode-percent:checked]/expense:flex" },
   { mode: "exact", visible: "group-has-[#mode-exact:checked]/expense:flex" },
 ];
+
+const field = "flex min-w-0 flex-col gap-1";
+const fieldset = "flex min-w-0 flex-col gap-2 rounded-xl border-2 p-4 sm:col-span-2";
+const legend = "px-1 text-base font-extrabold";
 
 /** A person the form offers; `label` is their email or "Deleted member" (`getUserLabel`). */
 export type ExpenseFormMember = { userId: string; label: string };
@@ -99,182 +101,209 @@ export function ExpenseForm({
     <form
       key={state?.attempt ?? 0}
       action={formAction}
-      className="group/expense flex flex-col gap-3"
+      className="group/expense bg-card grid w-full min-w-0 gap-x-4 gap-y-2 rounded-xl border-2 p-4 shadow-sm sm:grid-cols-2 sm:p-6"
       noValidate
     >
       <input type="hidden" name="groupId" value={groupId} />
       {expenseId && <input type="hidden" name="expenseId" value={expenseId} />}
 
-      <label htmlFor="expense-description" className="text-sm font-medium">
-        {t("description")}
-      </label>
-      <input
-        id="expense-description"
-        name="description"
-        type="text"
-        autoComplete="off"
-        defaultValue={values.description}
-        {...described("expense-description", errors.description)}
-        className={fieldClass}
-      />
-      <p id="expense-description-error" role="alert" className={errorClass}>
-        {errors.description && t(`error.description.${errors.description}`)}
-      </p>
+      <div className={cn(field, "sm:col-span-2")}>
+        <label htmlFor="expense-description" className={labelClass}>
+          {t("description")}
+        </label>
+        <input
+          id="expense-description"
+          name="description"
+          type="text"
+          autoComplete="off"
+          defaultValue={values.description}
+          {...described("expense-description", errors.description)}
+          className={fieldClass}
+        />
+        <p id="expense-description-error" role="alert" className={errorClass}>
+          {errors.description && t(`error.description.${errors.description}`)}
+        </p>
+      </div>
 
-      <label htmlFor="expense-amount" className="text-sm font-medium">
-        {t("amount", { currency })}
-      </label>
-      <input
-        id="expense-amount"
-        name="amount"
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        defaultValue={values.amount}
-        {...described("expense-amount", errors.amount)}
-        className={fieldClass}
-      />
-      <p id="expense-amount-error" role="alert" className={errorClass}>
-        {errors.amount && t(`error.amount.${errors.amount}`, { digits, home })}
-      </p>
+      <div className={field}>
+        <label htmlFor="expense-amount" className={labelClass}>
+          {t("amount", { currency })}
+        </label>
+        <input
+          id="expense-amount"
+          name="amount"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          defaultValue={values.amount}
+          {...described("expense-amount", errors.amount)}
+          className={cn(fieldClass, "text-lg font-bold tabular-nums")}
+        />
+        <p id="expense-amount-error" role="alert" className={errorClass}>
+          {errors.amount && t(`error.amount.${errors.amount}`, { digits, home })}
+        </p>
+      </div>
 
-      <label htmlFor="expense-currency" className="text-sm font-medium">
-        {t("currency")}
-      </label>
-      <select
-        id="expense-currency"
-        name="currency"
-        value={currency}
-        onChange={(event) => setCurrency(event.target.value)}
-        {...described("expense-currency", errors.currency, "expense-currency-hint")}
-        className={fieldClass}
-      >
-        {currencies.map((option) => (
-          <option key={option.code} value={option.code}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <p id="expense-currency-hint" className="text-muted-foreground text-sm">
-        {t("currencyHint", { home })}
-      </p>
-      <p id="expense-currency-error" role="alert" className={errorClass}>
-        {currencyError}
-      </p>
+      <div className={field}>
+        <label htmlFor="expense-currency" className={labelClass}>
+          {t("currency")}
+        </label>
+        <select
+          id="expense-currency"
+          name="currency"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value)}
+          {...described("expense-currency", errors.currency, "expense-currency-hint")}
+          className={fieldClass}
+        >
+          {currencies.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <p id="expense-currency-hint" className="text-muted-foreground text-sm">
+          {t("currencyHint", { home })}
+        </p>
+        <p id="expense-currency-error" role="alert" className={errorClass}>
+          {currencyError}
+        </p>
+      </div>
 
-      <label htmlFor="expense-date" className="text-sm font-medium">
-        {t("date")}
-      </label>
-      <input
-        id="expense-date"
-        name="spentOn"
-        type="date"
-        min={FIRST_DATE}
-        max={LAST_DATE}
-        defaultValue={values.spentOn}
-        {...described("expense-date", errors.spentOn)}
-        className={cn(fieldClass, "w-fit")}
-      />
-      <p id="expense-date-error" role="alert" className={errorClass}>
-        {errors.spentOn && t("error.date")}
-      </p>
+      <div className={field}>
+        <label htmlFor="expense-date" className={labelClass}>
+          {t("date")}
+        </label>
+        <input
+          id="expense-date"
+          name="spentOn"
+          type="date"
+          min={FIRST_DATE}
+          max={LAST_DATE}
+          defaultValue={values.spentOn}
+          {...described("expense-date", errors.spentOn)}
+          className={fieldClass}
+        />
+        <p id="expense-date-error" role="alert" className={errorClass}>
+          {errors.spentOn && t("error.date")}
+        </p>
+      </div>
 
-      <label htmlFor="expense-payer" className="text-sm font-medium">
-        {t("paidBy")}
-      </label>
-      <select
-        id="expense-payer"
-        name="paidBy"
-        defaultValue={values.paidBy}
-        {...described("expense-payer", errors.paidBy)}
-        className={fieldClass}
-      >
-        {members.map((member) => (
-          <option key={member.userId} value={member.userId}>
-            {member.label}
-          </option>
-        ))}
-      </select>
-      <p id="expense-payer-error" role="alert" className={errorClass}>
-        {errors.paidBy && t("error.paidBy")}
-      </p>
+      <div className={field}>
+        <label htmlFor="expense-payer" className={labelClass}>
+          {t("paidBy")}
+        </label>
+        <select
+          id="expense-payer"
+          name="paidBy"
+          defaultValue={values.paidBy}
+          {...described("expense-payer", errors.paidBy)}
+          className={fieldClass}
+        >
+          {members.map((member) => (
+            <option key={member.userId} value={member.userId}>
+              {member.label}
+            </option>
+          ))}
+        </select>
+        <p id="expense-payer-error" role="alert" className={errorClass}>
+          {errors.paidBy && t("error.paidBy")}
+        </p>
+      </div>
 
-      <fieldset className="flex flex-col gap-1" {...described("expense-mode", errors.mode)}>
-        <legend className="mb-1 text-sm font-medium">{t("mode.legend")}</legend>
-        {SPLIT_MODES.map((mode) => (
-          <label key={mode} className="flex items-center gap-2">
-            <input
-              id={`mode-${mode}`}
-              type="radio"
-              name="mode"
-              value={mode}
-              defaultChecked={values.mode === mode}
-            />
-            {t(`mode.${mode}`)}
-          </label>
-        ))}
+      <fieldset className={fieldset} {...described("expense-mode", errors.mode)}>
+        <legend className={legend}>{t("mode.legend")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {SPLIT_MODES.map((mode) => (
+            <label
+              key={mode}
+              className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:checked]:border-ink has-[:focus-visible]:ring-ring/50 bg-muted flex cursor-pointer items-center gap-2 rounded-md border-2 px-3 py-2 text-sm font-bold has-[:focus-visible]:ring-[3px]"
+            >
+              <input
+                id={`mode-${mode}`}
+                type="radio"
+                name="mode"
+                value={mode}
+                defaultChecked={values.mode === mode}
+                className="accent-current"
+              />
+              {t(`mode.${mode}`)}
+            </label>
+          ))}
+        </div>
         <p id="expense-mode-error" role="alert" className={errorClass}>
           {errors.mode && t("error.mode")}
         </p>
       </fieldset>
 
       <fieldset
-        className="flex flex-col gap-2"
+        className={fieldset}
         {...described("expense-participants", participantsError, "expense-participants-hint")}
       >
-        <legend className="mb-1 text-sm font-medium">{t("participants")}</legend>
+        <legend className={legend}>{t("participants")}</legend>
         <p id="expense-participants-hint" className="text-muted-foreground text-sm">
           {t("participantsHint")}
         </p>
-        {members.map((member) => {
-          const invalid = errors.values?.includes(member.userId);
-          const errorId = `value-${member.userId}-error`;
-          return (
-            <div key={member.userId} className="flex flex-col gap-1">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="participants"
-                  value={member.userId}
-                  defaultChecked={values.participants.includes(member.userId)}
-                />
-                <span className="break-all">{member.label}</span>
-              </label>
-              {VALUE_MODES.map(({ mode, visible }) => {
-                const name = valueField(mode, member.userId);
-                const id = `value-${mode}-${member.userId}`;
-                return (
-                  <div key={mode} className={cn("hidden items-center gap-2 ps-6", visible)}>
-                    <label htmlFor={id} className="text-sm">
-                      {t(`value.${mode}`, { currency })}
-                      <span className="sr-only"> {t("valueFor", { email: member.label })}</span>
-                    </label>
-                    <input
-                      id={id}
-                      name={name}
-                      type="text"
-                      inputMode={mode === "shares" ? "numeric" : "decimal"}
-                      autoComplete="off"
-                      defaultValue={values.values[name] ?? ""}
-                      aria-invalid={invalid && values.mode === mode ? true : undefined}
-                      aria-describedby={invalid && values.mode === mode ? errorId : undefined}
-                      className={cn(fieldClass, "w-32")}
-                    />
-                  </div>
-                );
-              })}
-              <p id={errorId} role="alert" className={cn(errorClass, "ps-6", !invalid && "hidden")}>
-                {invalid && t(`error.value.${values.mode as ValueMode}`, { digits })}
-              </p>
-            </div>
-          );
-        })}
+        <div className="flex flex-col divide-y-2">
+          {members.map((member) => {
+            const invalid = errors.values?.includes(member.userId);
+            const errorId = `value-${member.userId}-error`;
+            return (
+              <div
+                key={member.userId}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
+              >
+                <label className="flex min-w-0 cursor-pointer items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    name="participants"
+                    value={member.userId}
+                    defaultChecked={values.participants.includes(member.userId)}
+                    className="size-4 shrink-0"
+                  />
+                  <UserAvatar userId={member.userId} label={member.label} size="sm" />
+                  <span className="break-all">{member.label}</span>
+                </label>
+                {VALUE_MODES.map(({ mode, visible }) => {
+                  const name = valueField(mode, member.userId);
+                  const id = `value-${mode}-${member.userId}`;
+                  return (
+                    <div key={mode} className={cn("hidden items-center gap-2", visible)}>
+                      <label htmlFor={id} className="text-sm font-semibold">
+                        {t(`value.${mode}`, { currency })}
+                        <span className="sr-only"> {t("valueFor", { email: member.label })}</span>
+                      </label>
+                      <input
+                        id={id}
+                        name={name}
+                        type="text"
+                        inputMode={mode === "shares" ? "numeric" : "decimal"}
+                        autoComplete="off"
+                        defaultValue={values.values[name] ?? ""}
+                        aria-invalid={invalid && values.mode === mode ? true : undefined}
+                        aria-describedby={invalid && values.mode === mode ? errorId : undefined}
+                        className={cn(fieldClass, "w-28 text-right tabular-nums")}
+                      />
+                    </div>
+                  );
+                })}
+                <p
+                  id={errorId}
+                  role="alert"
+                  className={cn(errorClass, "basis-full", !invalid && "hidden")}
+                >
+                  {invalid && t(`error.value.${values.mode as ValueMode}`, { digits })}
+                </p>
+              </div>
+            );
+          })}
+        </div>
         <p id="expense-participants-error" role="alert" className={errorClass}>
           {participantsError}
         </p>
       </fieldset>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 pt-2 sm:col-span-2">
         <Button type="submit" disabled={pending}>
           {submitLabel}
         </Button>

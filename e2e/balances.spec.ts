@@ -50,6 +50,29 @@ test("balances follow the split; a former member's balance stays, marked", async
   await c.context.close();
 });
 
+test("the start page shows my balance in each of my groups", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, name, link } = await newGroup(page);
+  const b = await joinedMember(browser, extraHTTPHeaders, link, name);
+  const groupCard = (on: Page) => on.getByRole("link", { name: new RegExp(name) });
+
+  await page.goto("/");
+  await expect(groupCard(page)).toContainText("settled up");
+
+  await page.goto(`/groups/${id}`);
+  await addExpense(page, { description: "Tickets", amount: "30.00" });
+  await page.goto("/");
+  await expect(groupCard(page)).toContainText("+€15.00");
+  await expect(groupCard(page)).toContainText("you are owed");
+  await b.page.goto("/");
+  await expect(groupCard(b.page)).toContainText("-€15.00");
+  await expect(groupCard(b.page)).toContainText("you owe");
+  await b.context.close();
+});
+
 test("a member with a balance cannot leave until it is zero again", async ({
   page,
   browser,

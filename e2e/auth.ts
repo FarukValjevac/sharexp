@@ -28,11 +28,28 @@ export async function requestLink(page: Page, email: string): Promise<string> {
   return latestLinkFor(email);
 }
 
+/** The header's account menu button; it exists only for a signed-in user. */
+export const accountMenu = (page: Page) => page.getByRole("button", { name: /^Account menu/ });
+
+/** Opens the account menu (account link, language, theme, sign out) unless it is open. */
+export async function openAccountMenu(page: Page): Promise<void> {
+  const menu = accountMenu(page);
+  if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Signs out through the account menu and waits for the signed-out header. */
+export async function signOut(page: Page): Promise<void> {
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+}
+
 /** Signs `email` in through the sign-in form and the mailed link; ends on the page after sign-in. */
 export async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/sign-in");
   await page.goto(await requestLink(page, email));
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(accountMenu(page)).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
 }

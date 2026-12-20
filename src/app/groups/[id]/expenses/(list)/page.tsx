@@ -1,6 +1,8 @@
+import { Receipt, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { currencyLabel } from "@/lib/currencies";
 import { FIRST_DATE, LAST_DATE } from "@/lib/expenses/expense-form";
@@ -18,16 +20,13 @@ import { listMembers } from "@/lib/groups/queries";
 import { pageTitle } from "@/lib/site";
 import { getUserLabel } from "@/lib/users/display-server";
 import { cn } from "@/lib/utils";
-import { ExpenseList } from "./expense-list";
+import { BackLink, errorClass, fieldClass, labelClass, PageHeading } from "../../page-parts";
+import { ExpenseList } from "../expense-list";
 
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-const fieldClass =
-  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-9 rounded-md border px-3 text-base outline-none focus-visible:ring-[3px]";
-const errorClass = "text-destructive text-sm";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await requireMembership((await params).id);
@@ -37,8 +36,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ExpenseSearchPage({ params, searchParams }: Props) {
   const access = await requireMembership((await params).id);
   const { group } = access;
-  const [t, user, locale, members, onExpenses, usedCurrencies] = await Promise.all([
+  const [t, tGroup, user, locale, members, onExpenses, usedCurrencies] = await Promise.all([
     getTranslations("ExpenseSearch"),
+    getTranslations("Group"),
     getUserLabel(),
     getLocale(),
     listMembers(access),
@@ -51,6 +51,7 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
   });
   const expenses = await listExpenses(access, filters);
   const currencies = currencyChoices(usedCurrencies, group.currency, filters.currency);
+  const filtered = hasFilters(filters);
   // A deleted account is only ever a former member: its label says enough.
   const personLabel = ({ email, isMember }: FilterPerson) =>
     isMember || email === null ? user(email) : t("former", { email });
@@ -69,17 +70,20 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
       </p>
     );
   };
+  const field = "flex min-w-0 flex-col gap-1";
+  const count = filtered
+    ? t("count", { count: expenses.length })
+    : t("countAll", { count: expenses.length });
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <Link
-        href={`/groups/${group.id}`}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
-      >
-        {t("back")}
-      </Link>
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
+    <main className="flex flex-1 flex-col items-stretch gap-5 pt-8 pb-24">
+      <BackLink href={`/groups/${group.id}`}>{t("back")}</BackLink>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageHeading title={t("title")} subtitle={group.name} />
+        <Button asChild>
+          <Link href={`/groups/${group.id}/expenses/new`}>{tGroup("expenses.add")}</Link>
+        </Button>
+      </div>
 
       {/*
         A GET form: the filters live in the URL, so a reload or a shared link shows the same. The
@@ -92,11 +96,11 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
         action={`/groups/${group.id}/expenses`}
         role="search"
         aria-label={t("title")}
-        className="grid w-full max-w-xl gap-3"
+        className="bg-card grid w-full min-w-0 gap-3 rounded-xl border-2 p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
         noValidate
       >
-        <div className="flex flex-col gap-1">
-          <label htmlFor="filter-q" className="text-sm font-medium">
+        <div className={cn(field, "sm:col-span-2")}>
+          <label htmlFor="filter-q" className={labelClass}>
             {t("q")}
           </label>
           <input
@@ -111,8 +115,8 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
           {errorText("q")}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="filter-payer" className="text-sm font-medium">
+        <div className={field}>
+          <label htmlFor="filter-payer" className={labelClass}>
             {t("payer")}
           </label>
           <select
@@ -132,8 +136,8 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
           {errorText("payer")}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="filter-participant" className="text-sm font-medium">
+        <div className={field}>
+          <label htmlFor="filter-participant" className={labelClass}>
             {t("participant")}
           </label>
           <select
@@ -153,43 +157,41 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
           {errorText("participant")}
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="filter-from" className="text-sm font-medium">
-              {t("from")}
-            </label>
-            <input
-              id="filter-from"
-              name="from"
-              type="date"
-              min={FIRST_DATE}
-              max={LAST_DATE}
-              defaultValue={values.from}
-              {...described("from")}
-              className={cn(fieldClass, "w-fit")}
-            />
-            {errorText("from")}
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="filter-to" className="text-sm font-medium">
-              {t("to")}
-            </label>
-            <input
-              id="filter-to"
-              name="to"
-              type="date"
-              min={FIRST_DATE}
-              max={LAST_DATE}
-              defaultValue={values.to}
-              {...described("to")}
-              className={cn(fieldClass, "w-fit")}
-            />
-            {errorText("to")}
-          </div>
+        <div className={field}>
+          <label htmlFor="filter-from" className={labelClass}>
+            {t("from")}
+          </label>
+          <input
+            id="filter-from"
+            name="from"
+            type="date"
+            min={FIRST_DATE}
+            max={LAST_DATE}
+            defaultValue={values.from}
+            {...described("from")}
+            className={fieldClass}
+          />
+          {errorText("from")}
+        </div>
+        <div className={field}>
+          <label htmlFor="filter-to" className={labelClass}>
+            {t("to")}
+          </label>
+          <input
+            id="filter-to"
+            name="to"
+            type="date"
+            min={FIRST_DATE}
+            max={LAST_DATE}
+            defaultValue={values.to}
+            {...described("to")}
+            className={fieldClass}
+          />
+          {errorText("to")}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="filter-currency" className="text-sm font-medium">
+        <div className={field}>
+          <label htmlFor="filter-currency" className={labelClass}>
             {t("currency")}
           </label>
           <select
@@ -209,27 +211,32 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
           {errorText("currency")}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <Button type="submit">{t("submit")}</Button>
           <Link
             href={`/groups/${group.id}/expenses`}
-            className="focus-visible:ring-ring/50 rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+            className="focus-visible:ring-ring/50 rounded-sm py-2 text-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-[3px]"
           >
             {t("clear")}
           </Link>
         </div>
       </form>
 
-      <section aria-labelledby="results" className="flex w-full flex-col items-start gap-2">
-        <h2 id="results" className="text-xl font-semibold">
+      <section
+        aria-labelledby="results"
+        className="bg-card flex w-full min-w-0 flex-col gap-2 rounded-xl border-2 p-4 shadow-sm sm:p-5"
+      >
+        <h2 id="results" className="text-xl font-extrabold">
           {t("results")}
         </h2>
-        <p className="text-muted-foreground">
-          {hasFilters(filters)
-            ? t("count", { count: expenses.length })
-            : t("countAll", { count: expenses.length })}
-        </p>
-        {expenses.length > 0 && <ExpenseList groupId={group.id} expenses={expenses} />}
+        {expenses.length === 0 ? (
+          <EmptyState icon={filtered ? SearchX : Receipt} title={count} />
+        ) : (
+          <>
+            <p className="text-muted-foreground font-semibold">{count}</p>
+            <ExpenseList groupId={group.id} expenses={expenses} />
+          </>
+        )}
       </section>
     </main>
   );

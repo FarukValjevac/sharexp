@@ -6,6 +6,7 @@ import { requireMembership } from "@/lib/groups/membership";
 import { minorDigits } from "@/lib/money";
 import { createPayment } from "@/lib/payments/actions";
 import { pageTitle } from "@/lib/site";
+import { PageHeading } from "../../page-parts";
 import { PaymentForm } from "../payment-form";
 
 type Props = { params: Promise<{ id: string }> };
@@ -26,9 +27,8 @@ export default async function NewPaymentPage({ params }: Props) {
   const to = parties.find((party) => party.userId !== user.id)?.userId ?? "";
 
   return (
-    <main className="flex flex-1 flex-col gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 pt-8 pb-24">
+      <PageHeading title={t("title")} subtitle={group.name} />
       <PaymentForm
         action={createPayment}
         groupId={group.id}

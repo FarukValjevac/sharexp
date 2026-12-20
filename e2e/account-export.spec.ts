@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, signIn, test, uniqueEmail } from "./auth";
+import { expect, openAccountMenu, signIn, test, uniqueEmail } from "./auth";
 import {
   addExpense,
   addPayment,
@@ -36,8 +36,9 @@ test("a user downloads their data, with former groups and without other members'
   await other.page.reload();
   await removeMember(other.page, email);
 
-  // The account page is linked from the header; its download is reached by keyboard.
-  await page.getByRole("link", { name: "Account" }).click();
+  // The account page is linked from the header's account menu; its download is reached by keyboard.
+  await openAccountMenu(page);
+  await page.getByRole("link", { name: "Account", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
   const exportLink = page.getByRole("link", { name: "Export my data" });
   await exportLink.focus();

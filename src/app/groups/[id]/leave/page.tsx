@@ -8,6 +8,7 @@ import { canLeaveGroup } from "@/lib/groups/leave";
 import { requireMembership } from "@/lib/groups/membership";
 import { formatMoney } from "@/lib/money";
 import { pageTitle } from "@/lib/site";
+import { ConfirmPanel } from "../page-parts";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -36,10 +37,7 @@ export default async function LeaveGroupPage({ params }: Props) {
 
   if (!decision.allowed) {
     return (
-      <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-        <h1 className="text-3xl font-semibold tracking-tight break-words">
-          {t("refusedTitle", { group: group.name })}
-        </h1>
+      <ConfirmPanel title={t("refusedTitle", { group: group.name })} back={back}>
         <p>
           {decision.reason === "balance"
             ? t("refused.balance", {
@@ -48,26 +46,24 @@ export default async function LeaveGroupPage({ params }: Props) {
               })
             : t("refused.creator")}
         </p>
-        {back}
-      </main>
+      </ConfirmPanel>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight break-words">
-        {t("title", { group: group.name })}
-      </h1>
-      <p>{t("body")}</p>
-      <div className="flex flex-wrap gap-2">
+    <ConfirmPanel
+      title={t("title", { group: group.name })}
+      back={back}
+      action={
         <form action={leaveGroup}>
           <input type="hidden" name="groupId" value={group.id} />
           <Button type="submit" variant="destructive">
             {t("confirm")}
           </Button>
         </form>
-        {back}
-      </div>
-    </main>
+      }
+    >
+      <p>{t("body")}</p>
+    </ConfirmPanel>
   );
 }

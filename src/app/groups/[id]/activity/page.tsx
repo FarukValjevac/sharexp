@@ -1,4 +1,6 @@
+import { History } from "lucide-react";
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/empty-state";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -6,6 +8,7 @@ import { formatCursor, parseCursor } from "@/lib/activity/feed";
 import { activityPage } from "@/lib/activity/queries";
 import { requireMembership } from "@/lib/groups/membership";
 import { pageTitle } from "@/lib/site";
+import { BackLink, PageHeading, SectionCard } from "../page-parts";
 import { ActivityList } from "./activity-list";
 
 type Props = {
@@ -29,26 +32,17 @@ export default async function ActivityPage({ params, searchParams }: Props) {
   const path = `/groups/${group.id}/activity`;
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <Link
-        href={`/groups/${group.id}`}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
-      >
-        {t("back")}
-      </Link>
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
+    <main className="flex flex-1 flex-col items-stretch gap-5 pt-8 pb-24">
+      <BackLink href={`/groups/${group.id}`}>{t("back")}</BackLink>
+      <PageHeading title={t("title")} subtitle={group.name} />
 
-      <section aria-labelledby="entries" className="flex w-full flex-col items-start gap-2">
-        <h2 id="entries" className="text-xl font-semibold">
-          {before ? t("olderEntries") : t("latest")}
-        </h2>
+      <SectionCard id="entries" title={before ? t("olderEntries") : t("latest")}>
         {page.items.length === 0 ? (
-          <p className="text-muted-foreground">{before ? t("noOlder") : t("none")}</p>
+          <EmptyState icon={History} title={before ? t("noOlder") : t("none")} />
         ) : (
           <ActivityList items={page.items} />
         )}
-      </section>
+      </SectionCard>
 
       {(before || page.older) && (
         <nav aria-label={t("pages")} className="flex flex-wrap gap-2">

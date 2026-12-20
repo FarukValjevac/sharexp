@@ -1,6 +1,8 @@
+import { KeyRound, LinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { FocusCard } from "@/components/focus-card";
 import { Button } from "@/components/ui/button";
 import { verifySignIn } from "@/lib/auth/actions";
 import { isTokenShaped } from "@/lib/auth/tokens";
@@ -31,24 +33,26 @@ export default async function VerifyPage({
 
   if (!validToken || isReason(error)) {
     return (
-      <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("invalidTitle")}</h1>
-        <p>{t(`reason.${reason}`)}</p>
+      <FocusCard icon={LinkIcon} tone="warning">
+        <h1 className="text-title">{t("invalidTitle")}</h1>
+        <p className="text-muted-foreground">{t(`reason.${reason}`)}</p>
         <Button asChild variant="outline">
           <Link href="/sign-in">{t("requestNew")}</Link>
         </Button>
-      </main>
+      </FocusCard>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p>{t("intro")}</p>
+    <FocusCard icon={KeyRound}>
+      <h1 className="text-title">{t("title")}</h1>
+      <p className="text-muted-foreground">{t("intro")}</p>
       <form action={verifySignIn}>
         <input type="hidden" name="token" value={validToken} />
-        <Button type="submit">{t("submit")}</Button>
+        <Button type="submit" size="lg">
+          {t("submit")}
+        </Button>
       </form>
-    </main>
+    </FocusCard>
   );
 }

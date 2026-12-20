@@ -8,6 +8,7 @@ import { listMembers } from "@/lib/groups/queries";
 import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { pageTitle } from "@/lib/site";
 import { getUserLabel } from "@/lib/users/display-server";
+import { PageHeading } from "../../page-parts";
 import { ExpenseForm } from "../expense-form";
 
 type Props = { params: Promise<{ id: string }> };
@@ -29,9 +30,8 @@ export default async function NewExpensePage({ params }: Props) {
   const ids = members.map((member) => member.userId);
 
   return (
-    <main className="flex flex-1 flex-col gap-4 pt-12 pb-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="text-muted-foreground break-words">{group.name}</p>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 pt-8 pb-24">
+      <PageHeading title={t("title")} subtitle={group.name} />
       <ExpenseForm
         action={createExpense}
         groupId={group.id}

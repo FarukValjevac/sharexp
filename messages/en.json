@@ -7,8 +7,12 @@
     "signInInvite": "Sign in with your email to start sharing expenses.",
     "signIn": "Sign in",
     "yourGroups": "Your groups",
+    "noGroupsTitle": "No groups yet",
     "noGroups": "You are not in a group yet. Create one to start sharing expenses.",
-    "newGroup": "New group"
+    "newGroup": "New group",
+    "owed": "you are owed",
+    "owe": "you owe",
+    "settled": "settled up"
   },
   "NewGroup": {
     "title": "New group",
@@ -32,6 +36,14 @@
     "you": "you",
     "allGroups": "All groups",
     "exportCsv": "Export as CSV",
+    "summary": {
+      "title": "Your balance",
+      "owed": "you are owed",
+      "owe": "you owe",
+      "settled": "you are all settled",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "expenses": "{count, plural, one {# expense} other {# expenses}}"
+    },
     "expenses": {
       "title": "Expenses",
       "add": "Add expense",
@@ -314,7 +326,6 @@
     "home": "Go to the start page"
   },
   "Header": {
-    "signedInAs": "Signed in as",
     "account": "Account",
     "signOut": "Sign out"
   },
@@ -356,7 +367,8 @@
   "CheckEmail": {
     "title": "Check your email",
     "body": "If the address is valid, a sign-in link is on its way. Open it on this device to sign in.",
-    "hint": "The link works once and expires after 15 minutes."
+    "hint": "The link works once and expires after 15 minutes.",
+    "localMail": "Open the local mail catcher at <link>{url}</link>."
   },
   "Verify": {
     "title": "Sign in to sharexp",
@@ -383,6 +395,24 @@
   },
   "Footer": {
     "privacy": "Privacy"
+  },
+  "Shell": {
+    "accountMenu": "Account menu",
+    "groupNav": "Group",
+    "nav": {
+      "overview": "Overview",
+      "expenses": "Expenses",
+      "activity": "Activity",
+      "settle": "Settle up"
+    },
+    "tagline": "split costs, stay friends",
+    "loading": "Loading…",
+    "error": {
+      "title": "Something went wrong",
+      "body": "This page could not be shown. Try again, or go back to your groups.",
+      "retry": "Try again",
+      "home": "Go to your groups"
+    }
   },
   "Privacy": {
     "title": "Privacy",

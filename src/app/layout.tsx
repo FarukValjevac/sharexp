@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { Toaster } from "@/components/ui/sonner";
 import { pageTitle } from "@/lib/site";
 import "./globals.css";
 
@@ -26,11 +27,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             enableSystem
             disableTransitionOnChange
           >
-            <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-6">
+            <div className="flex min-h-dvh flex-col">
               <SiteHeader />
-              {children}
+              <div className="max-w-shell px-gutter phone:px-gutter-sm mx-auto flex w-full min-w-0 flex-1 flex-col">
+                {children}
+              </div>
               <SiteFooter />
             </div>
+            <Toaster />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>
