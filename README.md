@@ -1,6 +1,6 @@
 # Built by an AI Factory: sharexp
 
-This repository is a showcase for the open-source **[AI Factory](https://github.com/FarukValjevac/AI_Factory)**: a small team of AI agents that turns a written product
+This repository is a showcase for the open-source (temporarily private) **[AI Factory](https://github.com/FarukValjevac/AI_Factory)**: a small team of AI agents that turns a written product
 request into a tested, working app, efficiently and under full control.
 
 The app it built, **sharexp**, is the proof of concept: a web app for sharing expenses in a group and settling up
