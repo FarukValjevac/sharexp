@@ -16,8 +16,8 @@ person edited the code by hand.
 **Low token usage.** Each agent gets only the context its task needs, and the instructions shared by all of them stay
 the same from run to run, so the model can reuse them instead of reading them again: over 95% of what the agents read
 came from the cache. Work is split into small tasks that never overlap, and helpers stop as soon as their task is
-done. Every change to how the agents work is measured on a fixed test set before it is accepted. The whole app cost
-about $150 in model usage.
+done. Every change to how the agents work is measured on a fixed test set before it is accepted. The whole app was built on
+a regular Claude subscription, with no pay-per-use API costs on top.
 
 **A controlled environment.** Agents work in isolated copies of the repository, with a fixed list of what they may
 run, and secrets stay out of reach. Every change goes through an independent reviewer agent and the full test suite,
