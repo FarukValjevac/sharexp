@@ -2,6 +2,39 @@
 
 Share expenses with a group and settle up with as few transfers as possible.
 
+> **Proof of concept.** sharexp was built end to end by a private AI Factory, a team of AI agents, to test how far
+> that approach goes. It is a demo, not a product: it runs locally only, sends no real email and is not hosted.
+
+![Group overview](docs/screenshots/group-overview.png)
+
+## How it was built
+
+Every line of code, every test and every document in this repository was written by AI agents. No person edited
+the code by hand.
+
+- **A product request in, a working app out.** The owner wrote down the request and answered a short kickoff
+  (stack, languages, budget, quality bar). The Factory planned it as milestones and built them one after another.
+- **Controlled remotely over Telegram.** The owner was not at a computer during most of the work. Product and
+  design questions arrived on the phone as short cards with options, for example the visual direction, picked
+  from three screenshot mock-ups. Progress updates and links to pull requests came the same way.
+- **A team with checks.** For each milestone, agents split the work into small tasks, built them in parallel and
+  had every change reviewed by an independent reviewer agent. Each milestone was then checked again on a fresh
+  copy before it was merged.
+- **Seven milestones**, M0 to M6, from an empty repository to the app below: about 620 unit tests and 70
+  browser tests, including automated accessibility checks on every page.
+
+The Factory itself is private; this repository contains only the app it produced.
+
+## Screenshots
+
+| Your groups                                 | Add an expense                                        |
+| ------------------------------------------- | ----------------------------------------------------- |
+| ![Groups list](docs/screenshots/groups.png) | ![Add expense form](docs/screenshots/add-expense.png) |
+
+| Settle up (phone)                                          | Dark mode (phone)                                                                   |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![Settle up on a phone](docs/screenshots/settle-phone.png) | ![Group overview in dark mode on a phone](docs/screenshots/overview-phone-dark.png) |
+
 ## The app
 
 A web app for trips, flatmates and couples who share costs:
@@ -16,7 +49,7 @@ Stack: Next.js, TypeScript, Postgres, Playwright. Runs locally with Docker Compo
 
 The full request and the milestones are in [docs/product.md](docs/product.md).
 
-**Status:** all milestones (M0 to M5) are done.
+**Status:** proof of concept, complete. All milestones (M0 to M6, including the visual redesign) are done.
 
 ## Run it locally
 
