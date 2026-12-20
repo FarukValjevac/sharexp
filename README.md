@@ -9,19 +9,27 @@ Share expenses with a group and settle up with as few transfers as possible.
 
 ## How it was built
 
-Every line of code, every test and every document in this repository was written by AI agents. No person edited
-the code by hand.
+sharexp is a proof of concept for a private AI Factory: a small team of AI agents that turns a written product
+request into a tested, working app. Every line of code, every test and every document here was written by agents.
+No person edited the code by hand.
 
-- **A product request in, a working app out.** The owner wrote down the request and answered a short kickoff
-  (stack, languages, budget, quality bar). The Factory planned it as milestones and built them one after another.
-- **Controlled remotely over Telegram.** The owner was not at a computer during most of the work. Product and
-  design questions arrived on the phone as short cards with options, for example the visual direction, picked
-  from three screenshot mock-ups. Progress updates and links to pull requests came the same way.
-- **A team with checks.** For each milestone, agents split the work into small tasks, built them in parallel and
-  had every change reviewed by an independent reviewer agent. Each milestone was then checked again on a fresh
-  copy before it was merged.
-- **Seven milestones**, M0 to M6, from an empty repository to the app below: about 620 unit tests and 70
-  browser tests, including automated accessibility checks on every page.
+The Factory is built around two ideas: spend as little as possible, and stay in control the whole time.
+
+**Lean by design.** Each agent gets only the context its task needs, and the instructions shared by all of them stay
+the same from run to run, so the model can reuse them instead of reading them again: over 95% of what the agents read
+came from the cache rather than being processed again. Work is split into small tasks that never overlap, so nothing
+is done twice, and helpers stop as soon as their task is done. Every change to how the agents work is measured on a
+fixed test set before it is accepted: it has to keep quality and must not cost more. The whole app cost about $150 in
+model usage.
+
+**A controlled environment.** Agents work in isolated copies of the repository, with a fixed list of what they may
+run. Secrets stay out of reach. Every change goes through an independent reviewer agent and the full test suite, and
+the main branch is merged only after a final check on a fresh copy. Product and design decisions belong to the owner:
+they arrived on the owner's phone over Telegram as short cards with options, for example the visual direction, chosen
+from three screenshot mock-ups. If no answer came, the work paused and nothing was decided on the owner's behalf.
+
+**The result:** seven milestones, from an empty repository to the app below, with about 620 unit tests and 70 browser
+tests, including accessibility checks on every page, steered almost entirely from a phone.
 
 The Factory itself is private; this repository contains only the app it produced.
 
