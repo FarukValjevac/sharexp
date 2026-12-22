@@ -14,7 +14,7 @@ import { currencyLabel } from "@/lib/currencies";
 import { groupBalances } from "@/lib/expenses/balance-queries";
 import { listExpenses } from "@/lib/expenses/queries";
 import { revokeInviteLink } from "@/lib/groups/actions";
-import { getInviteToken } from "@/lib/groups/invite-queries";
+import { getActiveInvite } from "@/lib/groups/invite-queries";
 import { canRevokeInvite, invitePath } from "@/lib/groups/invites";
 import { canLeaveGroup, canRemoveMember } from "@/lib/groups/leave";
 import { requireMembership } from "@/lib/groups/membership";
@@ -68,28 +68,35 @@ export default async function GroupPage({ params, searchParams }: Props) {
   const notice = settleNotice((await searchParams).notice);
   const { group, user } = access;
   const members = await listMembers(access);
-  const [t, label, locale, inviteToken, balances, expenses, payments, activity] = await Promise.all(
-    [
-      getTranslations("Group"),
-      getUserLabel(),
-      getLocale(),
-      getInviteToken(access),
-      groupBalances(access, { members }),
-      listExpenses(access),
-      listPayments(access),
-      activityPage(access, { limit: PREVIEW_LENGTH }),
-    ],
-  );
+  const [t, label, locale, invite, balances, expenses, payments, activity] = await Promise.all([
+    getTranslations("Group"),
+    getUserLabel(),
+    getLocale(),
+    getActiveInvite(access),
+    groupBalances(access, { members }),
+    listExpenses(access),
+    listPayments(access),
+    activityPage(access, { limit: PREVIEW_LENGTH }),
+  ]);
   const suggestions = settleSuggestions(balances);
   const person = ({ email, isMember }: SuggestionPerson) =>
     isMember || email === null ? label(email) : t("settle.former", { email });
   const mine = balances.find((line) => line.userId === user.id)?.balanceMinor ?? 0;
   const leave = canLeaveGroup(access, mine);
+  // The server's time zone, named, until users can pick their own.
+  const inviteExpiry = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(invite.expiresAt);
   const currency = currencyLabel(group.currency, locale);
   const money = (amountMinor: number) => formatMoney(amountMinor, group.currency, locale);
   // `spent_on` is a calendar date: format it in UTC so no time zone shifts the day.
   const spentOn = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
-  const inviteLink = inviteUrl(inviteToken);
+  const inviteLink = inviteUrl(invite.token);
 
   return (
     <main className="flex flex-1 flex-col items-stretch gap-5 pt-8 pb-24">
@@ -354,8 +361,12 @@ export default async function GroupPage({ params, searchParams }: Props) {
             type="text"
             readOnly
             value={inviteLink}
+            aria-describedby="invite-expiry"
             className={cn(fieldClass, "font-mono text-sm")}
           />
+          <p id="invite-expiry" className="text-muted-foreground text-sm">
+            {t("invite.validUntil", { date: inviteExpiry })}
+          </p>
           <div>
             <CopyButton text={inviteLink} label={t("invite.copy")} />
           </div>

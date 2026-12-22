@@ -28,7 +28,7 @@ export default async function InvitePage({ params }: Props) {
   const t = await getTranslations("Invite");
   const user = await getCurrentUser();
   const lookup = isInviteTokenShaped(token) ? await findInvite(token, user?.id ?? null) : undefined;
-  const decision = decideInvite(lookup, user !== null);
+  const decision = decideInvite(lookup, user !== null, new Date());
 
   if (decision.kind === "signIn") redirect(signInPath(invitePath(token)));
   if (decision.kind === "member") redirect(`/groups/${decision.groupId}`);

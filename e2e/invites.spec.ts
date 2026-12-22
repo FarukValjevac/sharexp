@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, requestLink, signIn, test, uniqueEmail } from "./auth";
-import { createGroup, inviteLink } from "./groups";
+import { expireInvite } from "./db";
+import { createGroup, inviteLink, joinedMember } from "./groups";
 
 /** A second browser with its own cookies (and the test's client address). */
 async function otherBrowser(
@@ -123,6 +124,96 @@ test("revoking makes a new link and the old one is not valid", async ({
   await other.page.getByRole("button", { name: `Join ${name}` }).click();
   await expect(other.page).toHaveURL(`/groups/${id}`);
   await other.context.close();
+});
+
+test("an expired link lets no one in; members then see one fresh link", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  await signIn(page, uniqueEmail());
+  const name = `Hike ${randomUUID().slice(0, 8)}`;
+  const id = await createGroup(page, name);
+  const oldLink = await inviteLink(page);
+  const member = await joinedMember(browser, extraHTTPHeaders, oldLink, name);
+
+  const notValid = (p: Page) =>
+    p.getByRole("heading", { level: 1, name: "This invite link is not valid" });
+  const guest = await otherBrowser(browser, extraHTTPHeaders);
+  await signIn(guest.page, uniqueEmail());
+  await guest.page.goto(oldLink);
+  const join = guest.page.getByRole("button", { name: `Join ${name}` });
+  await expect(join).toBeVisible();
+
+  await expireInvite(oldLink);
+
+  // Posted from the page opened before the expiry.
+  await join.click();
+  await expect(notValid(guest.page)).toBeVisible();
+  await expect(guest.page.getByText("The link has expired")).toBeVisible();
+  expect((await guest.page.goto(`/groups/${id}`))?.status()).toBe(404);
+  // Refused for members and signed-out visitors too.
+  await member.page.goto(oldLink);
+  await expect(notValid(member.page)).toBeVisible();
+  const visitor = await otherBrowser(browser, extraHTTPHeaders);
+  await visitor.page.goto(oldLink);
+  await expect(notValid(visitor.page)).toBeVisible();
+
+  // Both members open the group page at once, several times each: one fresh link, no error.
+  const responses = await Promise.all(
+    [page, member.page, page, member.page, page, member.page].map((p) =>
+      p.request.get(`/groups/${id}`),
+    ),
+  );
+  expect(responses.map((response) => response.status())).toEqual(responses.map(() => 200));
+  await member.page.goto(`/groups/${id}`);
+  const newLink = await inviteLink(member.page);
+  expect(newLink).not.toBe(oldLink);
+  for (const response of responses) {
+    expect(await response.text()).toContain(new URL(newLink).pathname);
+  }
+  await page.goto(`/groups/${id}/activity`);
+  await expect(page.getByText("joined the group")).toHaveCount(2);
+  await expect(page.getByText("revoked the invite link")).toHaveCount(0);
+
+  await guest.page.goto(oldLink);
+  await expect(notValid(guest.page)).toBeVisible();
+  await guest.page.goto(newLink);
+  await join.click();
+  await expect(guest.page).toHaveURL(`/groups/${id}`);
+  for (const { context } of [member, guest, visitor]) await context.close();
+});
+
+test("the group page shows until when the link is valid, in English and German", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const in7Days = (locale: string) =>
+    new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  await signIn(page, uniqueEmail());
+  // The minute may change while the group is created.
+  const before = { en: in7Days("en"), de: in7Days("de") };
+  await createGroup(page, `Boat ${randomUUID().slice(0, 8)}`);
+  const after = { en: in7Days("en"), de: in7Days("de") };
+
+  const expiry = page.locator("#invite-expiry");
+  expect([before.en, after.en].map((date) => `Valid until ${date}.`)).toContain(
+    (await expiry.innerText()).replace(" After that, this page shows a new link.", ""),
+  );
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "de", url: baseURL! }]);
+  await page.reload();
+  expect([before.de, after.de].map((date) => `Gültig bis ${date}.`)).toContain(
+    (await expiry.innerText()).replace(" Danach zeigt diese Seite einen neuen Link.", ""),
+  );
 });
 
 test("unknown and malformed invite links are not valid", async ({ page }) => {

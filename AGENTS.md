@@ -56,6 +56,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
   `PageHeading`, `SectionCard`, `ConfirmPanel` (destructive confirm steps) and the form field classes from
   `src/app/groups/[id]/page-parts.tsx`. `src/lib/currencies.ts`: ISO 4217 list.
   Invite links: `src/lib/groups/invites.ts` (pure) and `invite-queries.ts`; page `src/app/invite/[token]/`.
+  A link works for 7 days (`INVITE_TTL_MS`); `getActiveInvite` replaces an expired one when a member opens the
+  group page.
   Leaving and removal: `src/lib/groups/leave.ts` (`canLeaveGroup`, the one place for leave rules: never the
   creator, never with a balance other than zero) and the confirm pages `src/app/groups/[id]/leave/` and
   `src/app/groups/[id]/members/[userId]/remove/`. Membership history: table `membership_activity`
@@ -115,7 +117,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - `e2e/`: Playwright specs; `e2e/mail.ts` reads mail from the catcher (`latestLinkFor`, `deleteMessagesFor`);
   `e2e/auth.ts` has the `test` to import in specs that sign in, `signIn(page, email)`, `signOut`,
   `accountMenu` and `openAccountMenu`; the group navigation in `shell.spec.ts`; `e2e/groups.ts` has
-  `createGroup`, `inviteLink`, `joinedMember`, `removeMember`, `addExpense` and `addPayment`. Expenses and the
+  `createGroup`, `inviteLink`, `joinedMember`, `removeMember`, `addExpense` and `addPayment`; `e2e/db.ts`
+  changes the database directly for what no page can do (`expireInvite`). Expenses and the
   activity feed in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`; payments
   (recording, editing, deleting, balances, refused parties and non-members) in `payments.spec.ts`; settling
   up (mark as paid, stale suggestions, two confirmations at once, too large to mark, former members, leaving

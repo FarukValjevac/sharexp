@@ -123,8 +123,9 @@ export const groupMembers = pgTable(
 
 /**
  * An invite link to a group (`/invite/<token>`). The token is stored as is, so members can show the
- * link again; it only grants membership of this group. A group has at most one active (not revoked)
- * invite; revoking one creates the next.
+ * link again; it only grants membership of this group. It works until `expires_at` or until it is
+ * revoked. A group has at most one row with `revoked_at` null; revoking it, or replacing it once it
+ * has expired, sets `revoked_at` and creates the next.
  */
 export const groupInvites = pgTable(
   "group_invites",
@@ -135,6 +136,7 @@ export const groupInvites = pgTable(
       .references(() => groups.id, { onDelete: "cascade" }),
     token: text("token").notNull().unique(),
     createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [
