@@ -122,7 +122,7 @@ This file has the rules and the detail per area. The commands, the folder map, t
   decide, being the creator alone grants nothing. Queries that need a checked group take the
   `GroupAccess` value (`listMembers(access)` in `queries.ts`).
 - `groups.created_by` records the creator, who becomes the first member in the same transaction
-  (`insertGroup`). Members are shown by email; the creator is marked.
+  (`insertGroup`, which takes `lockAccount` too and returns null for a deleted account). Members are shown by email; the creator is marked.
 - Names: trimmed, 1 to 80 characters (code points; a database check matches). Home currency: an ISO 4217
   code from `Intl.supportedValuesOf("currency")` (`src/lib/currencies.ts`, no hand-kept list), default
   EUR, shown as "EUR – Euro" in the active locale. `createGroup` validates with `parseNewGroup` (zod).
@@ -144,8 +144,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   (`canRevokeInvite`), which makes a new one; a removed member may rejoin with the current link.
 - Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown, revoked or expired →
   not valid; signed out → sign in with `next=/invite/<token>`; member → group page; otherwise join).
-  Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and inserts the member
-  with `on conflict do nothing`, so joining twice is harmless and a concurrent revoke wins.
+  Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and the user's account
+  (`lockAccount`, `src/lib/groups/lock.ts`) and inserts the member with `on conflict do nothing`, so joining twice is
+  harmless and a concurrent revoke wins. It adds nobody when the account has been deleted meanwhile.
 - `/invite/[token]` shows a POST "Join <group>" button (`acceptInvite`), so link previews never join anyone.
   `revokeInviteLink` goes through `requireMembership`, then the creator check. Pages showing a token set
   `referrer: "no-referrer"`. Absolute links are built from `appUrl()`, never from request headers.
