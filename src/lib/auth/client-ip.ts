@@ -12,12 +12,13 @@ export function trustsProxy(env: Env = process.env): boolean {
   return value === "1" || value === "true";
 }
 
-/** Throws in production when `TRUST_PROXY` is unset or empty, so the operator chooses it openly. */
+/** Throws in production unless `TRUST_PROXY` is `1`, `true`, `0` or `false`, so the operator chooses it openly. */
 export function requireProxySetting(env: Env): void {
-  if (env.NODE_ENV !== "production" || env.TRUST_PROXY?.trim()) return;
+  if (env.NODE_ENV !== "production") return;
+  if (/^(1|true|0|false)$/i.test(env.TRUST_PROXY?.trim() ?? "")) return;
   throw new Error(
-    "TRUST_PROXY is not set. Set it to 1 (or true) when the app runs behind a proxy that appends the " +
-      "client address to X-Forwarded-For, or to 0 (or false) when there is no such proxy; then " +
+    "TRUST_PROXY is missing or not one of 1, true, 0, false. Set it to 1 (or true) when the app runs " +
+      "behind a proxy that appends the client address to X-Forwarded-For, or to 0 (or false) when there is no such proxy; then " +
       "sign-in links have no limit per client address.",
   );
 }

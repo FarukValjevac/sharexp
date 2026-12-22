@@ -15,14 +15,22 @@ describe("trustsProxy", () => {
 });
 
 describe("requireProxySetting", () => {
-  it.each([undefined, "", "  "])("refuses production with TRUST_PROXY %j", (value) => {
-    const check = () => requireProxySetting({ NODE_ENV: "production", TRUST_PROXY: value });
-    expect(check).toThrow(/TRUST_PROXY.*1 \(or true\).*X-Forwarded-For.*0 \(or false\)/);
-  });
+  it.each([undefined, "", "  ", "yes", "on", "2", '"1"'])(
+    "refuses production with TRUST_PROXY %j",
+    (value) => {
+      const check = () => requireProxySetting({ NODE_ENV: "production", TRUST_PROXY: value });
+      expect(check).toThrow(/TRUST_PROXY.*1 \(or true\).*X-Forwarded-For.*0 \(or false\)/);
+    },
+  );
 
-  it.each(["1", "true", "0", "false"])("accepts production with TRUST_PROXY %j", (value) => {
-    expect(() => requireProxySetting({ NODE_ENV: "production", TRUST_PROXY: value })).not.toThrow();
-  });
+  it.each(["1", "true", "0", "false", " TRUE ", "False"])(
+    "accepts production with TRUST_PROXY %j",
+    (value) => {
+      expect(() =>
+        requireProxySetting({ NODE_ENV: "production", TRUST_PROXY: value }),
+      ).not.toThrow();
+    },
+  );
 
   it("does not ask for it in development", () => {
     expect(() => requireProxySetting({ NODE_ENV: "development" })).not.toThrow();
