@@ -1,10 +1,9 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
 import { db, type DbExecutor } from "@/db/client";
 import { groupBalances } from "@/lib/expenses/balance-queries";
-import type { GroupAccess } from "@/lib/groups/membership";
-import { insertPaymentIn } from "@/lib/payments/queries";
+import { type GroupAccess, withGroupLock } from "@/lib/groups/membership";
+import { insertPayment } from "@/lib/payments/queries";
 import {
   canMarkPaid,
   findSuggestion,
@@ -28,19 +27,13 @@ export async function groupSuggestions(
   return settleSuggestions(await groupBalances(access, { executor }));
 }
 
-// First key of the two-key advisory lock taken while marking a transfer as paid in a group; the
-// sign-in rate limit uses 1 and 2 (src/lib/auth/login-requests.ts). Deleting an account takes it
-// too (src/lib/account/delete-queries.ts).
-export const SETTLE_LOCK = 3;
-
 type MarkResult = { recorded: true } | { recorded: false; notice: SettleNotice };
 
 /**
  * Records `choice` as a payment dated `paidOn` if it is still exactly one of the group's
  * suggestions and small enough for one payment; otherwise records nothing and says why.
  *
- * The suggestions are computed again and the payment inserted in one transaction under a per-group
- * advisory lock, so two confirmations of the same suggestion at once record it only once: the
+ * The suggestions are computed again and the payment inserted under the group's lock, so two confirmations of the same suggestion at once record it only once: the
  * second waits, then sees the first payment in the balances and finds the suggestion gone.
  */
 export async function recordSuggestedTransfer(
@@ -49,14 +42,11 @@ export async function recordSuggestedTransfer(
   paidOn: string,
 ): Promise<MarkResult> {
   if (!choice) return { recorded: false, notice: STALE_NOTICE };
-  return db.transaction(async (tx): Promise<MarkResult> => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(${SETTLE_LOCK}, hashtext(${access.group.id}))`,
-    );
-    const suggestion = findSuggestion(await groupSuggestions(access, tx), choice);
+  return withGroupLock(access, async (tx, current): Promise<MarkResult> => {
+    const suggestion = findSuggestion(await groupSuggestions(current, tx), choice);
     if (!suggestion) return { recorded: false, notice: STALE_NOTICE };
     if (!canMarkPaid(suggestion)) return { recorded: false, notice: TOO_LARGE_NOTICE };
-    await insertPaymentIn(tx, access, {
+    await insertPayment(tx, current, {
       fromUserId: suggestion.from.userId,
       toUserId: suggestion.to.userId,
       amountMinor: suggestion.amountMinor,

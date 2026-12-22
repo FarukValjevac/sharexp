@@ -2,7 +2,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { listPaymentParties } from "@/lib/expenses/balance-queries";
-import { requireMembership } from "@/lib/groups/membership";
+import { requireMembership, withGroupLock } from "@/lib/groups/membership";
 import { type PaymentFormErrors, type PaymentFormValues, parsePaymentForm } from "./payment-form";
 import {
   deletePayment as deletePaymentRow,
@@ -37,13 +37,16 @@ export async function createPayment(
   form: FormData,
 ): Promise<PaymentFormState> {
   const access = await requireMembership(form.get("groupId"));
-  const parties = await listPaymentParties(access);
-  const result = parsePaymentForm(form, {
-    currency: access.group.currency,
-    partyIds: parties.map((party) => party.userId),
+  const result = await withGroupLock(access, async (tx, current) => {
+    const parties = await listPaymentParties(current, [], tx);
+    const checked = parsePaymentForm(form, {
+      currency: current.group.currency,
+      partyIds: parties.map((party) => party.userId),
+    });
+    if (checked.ok) await insertPayment(tx, current, checked.data);
+    return checked;
   });
   if (!result.ok) return failed(prev, result);
-  await insertPayment(access, result.data);
   redirect(`/groups/${access.group.id}`);
 }
 
@@ -57,21 +60,27 @@ export async function updatePayment(
   form: FormData,
 ): Promise<PaymentFormState> {
   const access = await requireMembership(form.get("groupId"));
-  const payment = await getPayment(access, form.get("paymentId"));
-  if (!payment) notFound();
-  const parties = await listPaymentParties(access, partiesOnPayment(payment));
-  const result = parsePaymentForm(form, {
-    currency: access.group.currency,
-    partyIds: parties.map((party) => party.userId),
+  const result = await withGroupLock(access, async (tx, current) => {
+    const payment = await getPayment(current, form.get("paymentId"), tx);
+    if (!payment) notFound();
+    const parties = await listPaymentParties(current, partiesOnPayment(payment), tx);
+    const checked = parsePaymentForm(form, {
+      currency: current.group.currency,
+      partyIds: parties.map((party) => party.userId),
+    });
+    if (checked.ok) await updatePaymentRow(tx, current, payment.id, checked.data);
+    return checked;
   });
   if (!result.ok) return failed(prev, result);
-  if (!(await updatePaymentRow(access, payment.id, result.data))) notFound();
   redirect(`/groups/${access.group.id}`);
 }
 
 /** "Delete" on the confirm page: any member deletes a payment of the group; 404 for any other id. */
 export async function deletePayment(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
-  if (!(await deletePaymentRow(access, form.get("paymentId")))) notFound();
+  const deleted = await withGroupLock(access, (tx, current) =>
+    deletePaymentRow(tx, current, form.get("paymentId")),
+  );
+  if (!deleted) notFound();
   redirect(`/groups/${access.group.id}`);
 }

@@ -18,3 +18,35 @@ export async function expireInvite(link: string): Promise<void> {
     await sql.end();
   }
 }
+
+/**
+ * Runs `lock` in a transaction that stays open until `release`, so requests that need the locked
+ * rows stop at a known point. `waiting` counts the requests stopped behind it, directly or behind
+ * one another; `query` runs in the same transaction.
+ */
+export async function holdLock(lock: (query: postgres.ReservedSql) => Promise<unknown>) {
+  const sql = postgres(databaseUrl(), { max: 2 });
+  const query = await sql.reserve();
+  await query`begin`;
+  await lock(query);
+  const [self] = await query<{ pid: number }[]>`select pg_backend_pid() as pid`;
+  return {
+    query,
+    async waiting(): Promise<number> {
+      const rows = await sql`
+        with recursive stopped(pid) as (
+          select ${self!.pid}::int
+          union
+          select a.pid from pg_stat_activity a
+          join stopped s on s.pid = any(pg_blocking_pids(a.pid))
+        )
+        select pid from stopped`;
+      return rows.length - 1;
+    },
+    async release(): Promise<void> {
+      await query`commit`;
+      query.release();
+      await sql.end();
+    },
+  };
+}

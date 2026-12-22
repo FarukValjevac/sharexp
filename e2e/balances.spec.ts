@@ -117,8 +117,10 @@ test("a member with a balance cannot leave until it is zero again", async ({
   await expect(member.page.getByText(refusal)).toBeVisible();
   await expect(member.page.getByRole("button", { name: "Leave group" })).toHaveCount(0);
 
-  // A hand-made leave request is refused, and the member stays.
-  expect((await leave()).status()).toBeGreaterThanOrEqual(400);
+  // A hand-made leave request goes back to the refusal, and the member stays.
+  const refused = await leave();
+  expect(refused.status()).toBe(303);
+  expect(refused.headers()["location"]).toMatch(new RegExp(`${leavePath}$`));
   expect((await member.page.goto(`/groups/${id}`))?.status()).toBe(200);
 
   // The payer's page shows the same debt.
@@ -131,7 +133,9 @@ test("a member with a balance cannot leave until it is zero again", async ({
   await expect(page).toHaveURL(`/groups/${id}`);
   await expect(balanceOf(page, member.email)).toContainText("settled");
 
-  expect((await leave()).status()).toBe(303);
+  const left = await leave();
+  expect(left.status()).toBe(303);
+  expect(left.headers()["location"]).not.toContain(leavePath);
   const response = await member.page.goto(`/groups/${id}`);
   expect(response?.status()).toBe(404);
   await expect(notFoundHeading(member.page)).toBeVisible();

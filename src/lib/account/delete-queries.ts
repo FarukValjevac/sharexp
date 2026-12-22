@@ -12,8 +12,8 @@ import {
   users,
 } from "@/db/schema";
 import { groupBalanceMap } from "@/lib/expenses/balance-queries";
+import { lockGroup } from "@/lib/groups/lock";
 import { membershipEndedEntry } from "@/lib/groups/membership-activity";
-import { SETTLE_LOCK } from "@/lib/settle/queries";
 import { canDeleteAccount, type DeletionDecision, type GroupBalance, nextCreator } from "./delete";
 
 /**
@@ -48,7 +48,7 @@ export async function accountGroupBalances(
 
 /**
  * Deletes the account of `userId`, or refuses while a balance is not zero (`canDeleteAccount`).
- * In one transaction, under the settle-up lock of each group so no transfer is marked meanwhile:
+ * In one transaction, under the lock of each group so no balance changes meanwhile:
  * hands each group the user created to its earliest remaining member (`nextCreator`), ends the
  * user's memberships (recorded as leaving), deletes their sessions, sign-in links and sign-in
  * requests, and removes the email (`deleted_at` set). Expenses, shares, payments and activity
@@ -60,13 +60,13 @@ export async function deleteAccount(userId: string): Promise<DeletionDecision> {
       .select({ email: users.email })
       .from(users)
       .where(and(eq(users.id, userId), isNull(users.deletedAt)))
-      .for("update");
+      // Not "update": that would block a request holding a group's lock from inserting rows that
+      // name this user, while this waits for that lock.
+      .for("no key update");
     if (!user?.email) return { allowed: true };
 
     const groupIds = (await accountGroupBalances(userId, tx)).map((g) => g.groupId).sort();
-    for (const groupId of groupIds) {
-      await tx.execute(sql`select pg_advisory_xact_lock(${SETTLE_LOCK}, hashtext(${groupId}))`);
-    }
+    for (const groupId of groupIds) await lockGroup(tx, groupId);
     const decision = canDeleteAccount(await accountGroupBalances(userId, tx));
     if (!decision.allowed) return decision;
 

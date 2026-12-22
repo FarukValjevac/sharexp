@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
+import { groupInvites, groupMembers, groups, membershipActivity, users } from "@/db/schema";
 import { expiresAt } from "@/lib/auth/tokens";
 import { generateInviteToken, INVITE_TTL_MS, type InviteLookup } from "./invites";
 import type { GroupAccess } from "./membership";
@@ -133,6 +133,8 @@ export async function joinByInvite(token: string, userId: string): Promise<strin
       .limit(1)
       .for("share");
     if (!invite) return null;
+    // Waits while this user's account is being deleted, so no group is added after its checks.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("share");
     const joined = await tx
       .insert(groupMembers)
       .values({ groupId: invite.groupId, userId })

@@ -1,7 +1,8 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
-import { requireMembership } from "@/lib/groups/membership";
+import type { DbExecutor } from "@/db/client";
+import { type GroupAccess, requireMembership, withGroupLock } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { expenseCurrencies } from "@/lib/rates/ecb-currencies";
 import { findRate } from "@/lib/rates/queries";
@@ -17,10 +18,12 @@ import {
   type ExpenseEntry,
   type ExpenseFormErrors,
   type ExpenseFormValues,
+  type ExpenseFormResult,
   parseExpenseForm,
 } from "./expense-form";
 import {
   deleteExpense as deleteExpenseRow,
+  type ExpenseDetail,
   getExpense,
   insertExpense,
   updateExpense as updateExpenseRow,
@@ -70,63 +73,81 @@ async function toStored(
   return result.ok ? result : { ok: false, errors: { amount: result.error } };
 }
 
+/** Checks the posted form against the current members and, on an edit, the people on `expense`. */
+async function checkForm(
+  access: GroupAccess,
+  form: FormData,
+  expense?: ExpenseDetail,
+  executor?: DbExecutor,
+): Promise<ExpenseFormResult> {
+  const members = await listMembers(access, executor);
+  return parseExpenseForm(form, {
+    currency: access.group.currency,
+    currencies: expenseCurrencies(access.group.currency),
+    memberIds: members.map((member) => member.userId),
+    formerIds: expense && peopleOnExpense(expense).map((person) => person.userId),
+  });
+}
+
 /**
  * "Add expense": any member records an expense of the group, in the home currency or any currency
  * with an ECB rate. Payer and participants must be current members; the split is computed here
- * and stored with the expense, converted into the home currency.
+ * and stored with the expense, converted into the home currency. The form is checked again under
+ * the group's lock, because the rate lookup before it can take a while and someone may have left.
  */
 export async function createExpense(
   prev: ExpenseFormState,
   form: FormData,
 ): Promise<ExpenseFormState> {
   const access = await requireMembership(form.get("groupId"));
-  const home = access.group.currency;
-  const members = await listMembers(access);
-  const result = parseExpenseForm(form, {
-    currency: home,
-    currencies: expenseCurrencies(home),
-    memberIds: members.map((member) => member.userId),
-  });
+  const result = await checkForm(access, form);
   if (!result.ok) return failed(prev, result);
-  const converted = await toStored(result.data, home);
+  const converted = await toStored(result.data, access.group.currency);
   if (!converted.ok) return failed(prev, { errors: converted.errors, values: result.values });
-  await insertExpense(access, converted.data);
+  const saved = await withGroupLock(access, async (tx, current) => {
+    const checked = await checkForm(current, form, undefined, tx);
+    if (checked.ok) await insertExpense(tx, current, converted.data);
+    return checked;
+  });
+  if (!saved.ok) return failed(prev, saved);
   redirect(`/groups/${access.group.id}`);
 }
 
 /**
  * "Save" on the edit page: any member changes an expense of the group and the split is computed
  * again. Unchanged amount, currency and date keep the stored rate and converted amount. Payer and
- * participants must be current members or people already on the expense. An expense id that is
- * malformed, unknown or of another group answers 404.
+ * participants must be current members or people already on the expense, checked again under the
+ * group's lock as in `createExpense`. An expense id that is malformed, unknown or of another group
+ * answers 404.
  */
 export async function updateExpense(
   prev: ExpenseFormState,
   form: FormData,
 ): Promise<ExpenseFormState> {
   const access = await requireMembership(form.get("groupId"));
-  const home = access.group.currency;
-  const [members, expense] = await Promise.all([
-    listMembers(access),
-    getExpense(access, form.get("expenseId")),
-  ]);
+  const expense = await getExpense(access, form.get("expenseId"));
   if (!expense) notFound();
-  const result = parseExpenseForm(form, {
-    currency: home,
-    currencies: expenseCurrencies(home),
-    memberIds: members.map((member) => member.userId),
-    formerIds: peopleOnExpense(expense).map((person) => person.userId),
-  });
+  const result = await checkForm(access, form, expense);
   if (!result.ok) return failed(prev, result);
-  const converted = await toStored(result.data, home, expense);
+  const converted = await toStored(result.data, access.group.currency, expense);
   if (!converted.ok) return failed(prev, { errors: converted.errors, values: result.values });
-  if (!(await updateExpenseRow(access, expense.id, converted.data))) notFound();
+  const saved = await withGroupLock(access, async (tx, current) => {
+    const stored = await getExpense(current, expense.id, tx);
+    if (!stored) notFound();
+    const checked = await checkForm(current, form, stored, tx);
+    if (checked.ok) await updateExpenseRow(tx, current, stored.id, converted.data);
+    return checked;
+  });
+  if (!saved.ok) return failed(prev, saved);
   redirect(`/groups/${access.group.id}`);
 }
 
 /** "Delete" on the confirm page: any member deletes an expense of the group; 404 for any other id. */
 export async function deleteExpense(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
-  if (!(await deleteExpenseRow(access, form.get("expenseId")))) notFound();
+  const deleted = await withGroupLock(access, (tx, current) =>
+    deleteExpenseRow(tx, current, form.get("expenseId")),
+  );
+  if (!deleted) notFound();
   redirect(`/groups/${access.group.id}`);
 }

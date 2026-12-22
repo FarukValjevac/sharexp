@@ -26,9 +26,12 @@ export async function groupBalanceMap(
   return computeBalances([...expenses, ...payments.map(paymentAsExpense)]);
 }
 
-/** The signed-in member's balance in the group, in minor units; positive means they are owed. */
-export async function myBalance(access: GroupAccess): Promise<number> {
-  return (await groupBalanceMap(access)).get(access.user.id) ?? 0;
+/**
+ * The signed-in member's balance in the group, in minor units; positive means they are owed. Runs
+ * on `executor` (default: the pool).
+ */
+export async function myBalance(access: GroupAccess, executor: DbExecutor = db): Promise<number> {
+  return (await groupBalanceMap(access, executor)).get(access.user.id) ?? 0;
 }
 
 /**
@@ -57,11 +60,13 @@ export async function groupBalances(
 
 /**
  * Who may send or receive a payment (`paymentParties`): current members, then former members with
- * a balance other than zero, then `keep` (the parties of a payment being edited).
+ * a balance other than zero, then `keep` (the parties of a payment being edited). Runs on
+ * `executor` (default: the pool).
  */
 export async function listPaymentParties(
   access: GroupAccess,
   keep: readonly PaymentParty[] = [],
+  executor: DbExecutor = db,
 ): Promise<PaymentParty[]> {
-  return paymentParties(await groupBalances(access), keep);
+  return paymentParties(await groupBalances(access, { executor }), keep);
 }

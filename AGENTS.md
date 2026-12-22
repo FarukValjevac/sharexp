@@ -60,7 +60,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
   group page.
   Leaving and removal: `src/lib/groups/leave.ts` (`canLeaveGroup`, the one place for leave rules: never the
   creator, never with a balance other than zero) and the confirm pages `src/app/groups/[id]/leave/` and
-  `src/app/groups/[id]/members/[userId]/remove/`. Membership history: table `membership_activity`
+  `src/app/groups/[id]/members/[userId]/remove/`. `withGroupLock` (`membership.ts`, lock in `lock.ts`): one
+  transaction under the group's lock, used by leaving, removal and every expense and payment write. Membership history: table `membership_activity`
   (`joined`, `left`, `removed`, `invite_revoked`), written in the same transaction by `insertGroup`,
   `joinByInvite`, `deleteMembership` and `replaceInvite`; the rows come from `membership-activity.ts` (pure).
 - `src/lib/money.ts`: amount and percent parsing to integer minor units, `formatMoney`. `src/lib/expenses/`:
@@ -94,8 +95,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - `src/lib/settle/`: `suggestTransfers` (`transfers.ts`), the fewest transfers that settle a group (pure,
   unit-tested; exact up to 16 people with a balance, greedy above); `settleSuggestions`, `findSuggestion` and
   `settlePath`, `canMarkPaid` (`suggestions.ts`, pure) for the group page's "Settle up" section;
-  `groupSuggestions` and `recordSuggestedTransfer` (`queries.ts`: recompute and insert in one transaction
-  under a per-group advisory lock) and the `markTransferPaid` action (`actions.ts`), which records only a
+  `groupSuggestions` and `recordSuggestedTransfer` (`queries.ts`: recompute and insert in
+  `withGroupLock`) and the `markTransferPaid` action (`actions.ts`), which records only a
   transfer that is still suggested. Confirm page `src/app/groups/[id]/settle/`.
 - `src/lib/activity/`: the group's activity feed (expense, payment and membership activity in one list, newest
   first, ties by id). Pure: `feedPage`, `parseCursor`/`formatCursor`, `compareFeed` (`feed.ts`, keyset cursor
@@ -118,8 +119,9 @@ First Playwright run on a machine: `npx playwright install chromium`.
   `e2e/auth.ts` has the `test` to import in specs that sign in, `signIn(page, email)`, `signOut`,
   `accountMenu` and `openAccountMenu`; the group navigation in `shell.spec.ts`; `e2e/groups.ts` has
   `createGroup`, `inviteLink`, `joinedMember`, `removeMember`, `addExpense` and `addPayment`; `e2e/db.ts`
-  changes the database directly for what no page can do (`expireInvite`). Expenses and the
-  activity feed in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`; payments
+  changes the database directly for what no page can do (`expireInvite`, `holdLock`). Expenses and the
+  activity feed in `expenses.spec.ts`; balances and leaving with a balance in `balances.spec.ts`; leaving while a
+  balance changes in `leave-race.spec.ts`; payments
   (recording, editing, deleting, balances, refused parties and non-members) in `payments.spec.ts`; settling
   up (mark as paid, stale suggestions, two confirmations at once, too large to mark, former members, leaving
   after settling) in `settle.spec.ts`; foreign-currency expenses in `currencies.spec.ts`; the CSV export in `csv-export.spec.ts`; searching
