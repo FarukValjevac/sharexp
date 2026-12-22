@@ -177,6 +177,24 @@ test("a member edits and deletes a payment by keyboard; balances follow and the 
   await page.reload();
   await expect(balanceOf(page, member.email)).toContainText("owes €5.00");
   const entry = `${member.email} paid ${email} €10.00`;
+  // The link names carry the date as shown, in both languages.
+  const named = (name: string) => page.getByRole("link", { name, exact: true });
+  const enDate = await paymentItems(page)
+    .getByText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/)
+    .textContent();
+  await expect(named(`Edit payment: ${entry}, ${enDate}`)).toHaveText("Edit");
+  await expect(named(`Delete payment: ${entry}, ${enDate}`)).toHaveText("Delete");
+  await page.context().addCookies([{ name: "NEXT_LOCALE", value: "de", url: page.url() }]);
+  await page.reload();
+  const deDate = await page
+    .getByRole("region", { name: "Zahlungen" })
+    .getByText(/^\d{2}\.\d{2}\.\d{4}$/)
+    .textContent();
+  const deEntry = `${member.email} hat ${email} 10,00 € gezahlt`;
+  await expect(named(`Zahlung bearbeiten: ${deEntry}, ${deDate}`)).toHaveText("Bearbeiten");
+  await expect(named(`Zahlung löschen: ${deEntry}, ${deDate}`)).toHaveText("Löschen");
+  await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: page.url() }]);
+  await page.reload();
   await page.getByRole("link", { name: `Edit payment: ${entry}` }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Edit payment" })).toBeVisible();
