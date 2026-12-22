@@ -98,8 +98,10 @@ Ports and settings:
 - Mailpit listens on localhost ports 1025 (SMTP) and 8025 (web UI). To change them, set `MAIL_SMTP_PORT` and
   `MAIL_UI_PORT` in `.env` and adjust `SMTP_URL` (and `MAILPIT_URL` in the shell for the end-to-end tests).
   `SMTP_URL`, `MAIL_FROM` and `APP_URL` configure outgoing mail; see `.env.example`.
-- `TRUST_PROXY=1` makes the sign-in rate limit read the client address from `X-Forwarded-For`. Set it only
-  behind a proxy that appends that header; without it all clients share one per-IP limit.
+- `TRUST_PROXY` must be set in production, or the server does not start. `1`: the app runs behind a proxy that
+  appends the client address to `X-Forwarded-For`, and sign-in links are also limited per client address. `0`: no
+  such proxy; links are limited per email only, so one client can request links for any number of emails.
+  `npm run build` and `npm run dev` do not need it.
 - `npm run dev` and the database scripts read `.env.development*`, `.env.local` and `.env`; the end-to-end tests
   run a production build that skips `.env.development*`. Put your own `DATABASE_URL` in `.env.local` or `.env`.
 

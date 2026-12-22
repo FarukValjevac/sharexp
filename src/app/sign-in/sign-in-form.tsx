@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requestSignInLink } from "@/lib/auth/actions";
 
+const ERROR_KEYS = {
+  invalid: "errorInvalid",
+  limited: "errorLimited",
+  limitedEmail: "errorLimitedEmail",
+} as const;
+
 /** Email field and submit; errors are shown as text under the field and announced. */
 export function SignInForm({ next }: { next: string | null }) {
   const t = useTranslations("SignIn");
@@ -29,7 +35,7 @@ export function SignInForm({ next }: { next: string | null }) {
         className="h-11"
       />
       <p id="email-error" role="alert" className="text-destructive min-h-5 text-sm">
-        {state && t(state.error === "limited" ? "errorLimited" : "errorInvalid")}
+        {state && t(ERROR_KEYS[state.error])}
       </p>
       <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto sm:self-start">
         {t("submit")}

@@ -362,6 +362,7 @@
     "submit": "Send sign-in link",
     "errorInvalid": "Enter a valid email address.",
     "errorLimited": "Too many sign-in links were requested. Try again later.",
+    "errorLimitedEmail": "Too many sign-in links were requested for this email address. Use the link in the latest mail.",
     "privacyLink": "How sharexp handles your data"
   },
   "CheckEmail": {

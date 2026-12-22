@@ -46,6 +46,7 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - `src/lib/mail.ts`: `sendMail` over SMTP (server only); settings parsed in `src/lib/mail-config.ts`, which
   also decides the local mail hint on `/sign-in/check-email` (`localMailCatcherUrl`: a link to the catcher only
   while `SMTP_URL` points at a loopback host; address `MAIL_UI_URL` or `http://localhost:<MAIL_UI_PORT>`).
+- `src/instrumentation.ts`: runs once at server start; in production it refuses to start without `TRUST_PROXY`.
 - `src/i18n/`: locales, the `NEXT_LOCALE` cookie, next-intl config, the `setLocale` server action.
 - `messages/`: `en.json` and `de.json`, every UI string, same keys in both.
 - `src/lib/auth/`: magic-link sign-in, sessions, rate limits and the sign-in/sign-out server actions
@@ -148,9 +149,10 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - Mail never leaves the machine in development: `SMTP_URL` defaults to the catcher. The e2e run sets `APP_URL` to
   its own server so links in mails point there. Use a unique address per test (`<uuid>@example.test`); never
   delete all mail in the catcher, other runs may share it.
-- The per-IP sign-in limit (30 links per 15 minutes) reads `X-Forwarded-For` only with `TRUST_PROXY=1`; without
-  it all requests share one counter, so many sign-ins from `npm run dev` within 15 minutes hit the limit. The e2e
-  server sets `TRUST_PROXY=1` and specs importing `test` from `e2e/auth.ts` send their own address.
+- Sign-in links per 15 minutes: 5 per email and client address together, 20 per email, 30 per client address. The
+  address comes from `X-Forwarded-For` only with `TRUST_PROXY=1`; without it there is no per-address limit.
+  `npm run start` fails while `TRUST_PROXY` is unset (`src/instrumentation.ts`); set `1` or `0`. The e2e server
+  sets `TRUST_PROXY=1` and specs importing `test` from `e2e/auth.ts` send their own address.
 - Exchange rates in e2e come from `ECB_RATES_FILE` (set in `playwright.config.ts` to the recorded feed,
   2026-11-30 to 2026-12-18): use expense dates in that range. Tests never call the ECB.
 - The e2e app is a production build: it reads `.env.production*`, `.env.local` and `.env`, while `npm run dev`,

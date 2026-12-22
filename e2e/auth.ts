@@ -2,6 +2,10 @@ import { randomInt, randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "@playwright/test";
 import { deleteMessagesFor, latestLinkFor } from "./mail";
 
+/** A random client address, so repeated runs never share a per-IP sign-in limit. */
+export const randomIp = () =>
+  `2001:db8::${randomInt(0x10000).toString(16)}:${randomInt(0x10000).toString(16)}`;
+
 /**
  * Playwright `test` with a random client address per test. The e2e server trusts `X-Forwarded-For`
  * (`TRUST_PROXY=1` in playwright.config.ts), so each test gets its own per-IP sign-in limit and
@@ -9,8 +13,7 @@ import { deleteMessagesFor, latestLinkFor } from "./mail";
  */
 export const test = base.extend({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, provide) => {
-    const ip = `2001:db8::${randomInt(0x10000).toString(16)}:${randomInt(0x10000).toString(16)}`;
-    await provide({ ...extraHTTPHeaders, "x-forwarded-for": ip });
+    await provide({ ...extraHTTPHeaders, "x-forwarded-for": randomIp() });
   },
 });
 

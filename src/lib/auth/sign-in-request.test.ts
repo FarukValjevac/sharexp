@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RateLimitDecision } from "./rate-limit";
+import type { RecordedLoginRequest } from "./login-requests";
 import { requestSignIn, verifyLink, type SignInRequestDeps } from "./sign-in-request";
 
 const TOKEN = "a".repeat(43);
 
-function fakeDeps(decision: RateLimitDecision = { allowed: true }) {
+function fakeDeps(decision: RecordedLoginRequest = { allowed: true, id: "request-1" }) {
   return {
     recordLoginRequest: vi.fn(async () => decision),
+    uncountLoginRequestForEmail: vi.fn(async () => {}),
     createLoginToken: vi.fn(async () => TOKEN),
     sendLink: vi.fn(async () => {}),
     baseUrl: "https://sharexp.example",
@@ -29,6 +30,17 @@ describe("requestSignIn", () => {
       "ana@example.test",
       `https://sharexp.example/sign-in/verify?token=${TOKEN}`,
     );
+    expect(deps.uncountLoginRequestForEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not count a request for the email when its mail could not be sent", async () => {
+    const deps = fakeDeps();
+    deps.sendLink.mockRejectedValue(new Error("SMTP down"));
+
+    await expect(
+      requestSignIn({ email: "a@example.test", next: null, ip: "x" }, deps),
+    ).rejects.toThrow("SMTP down");
+    expect(deps.uncountLoginRequestForEmail).toHaveBeenCalledWith("request-1");
   });
 
   it("answers the same for any valid address, as it never looks up accounts", async () => {
@@ -57,13 +69,16 @@ describe("requestSignIn", () => {
     },
   );
 
-  it.each(["email", "ip"] as const)(
-    "over the %s limit creates no token and sends no mail",
-    async (reason) => {
+  it.each([
+    ["email", "limitedEmail"],
+    ["ip", "limited"],
+  ] as const)(
+    "over the %s limit answers %s, creates no token and sends no mail",
+    async (reason, status) => {
       const deps = fakeDeps({ allowed: false, reason });
 
       expect(await requestSignIn({ email: "a@example.test", next: null, ip: "x" }, deps)).toEqual({
-        status: "limited",
+        status,
       });
       expect(deps.createLoginToken).not.toHaveBeenCalled();
       expect(deps.sendLink).not.toHaveBeenCalled();

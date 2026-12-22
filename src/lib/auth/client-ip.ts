@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 
-/** Rate-limit key for every request whose address cannot be trusted. */
+/** Rate-limit key behind a trusted proxy for every request without a valid address. */
 export const UNTRUSTED_IP_KEY = "untrusted";
 
 type Env = Record<string, string | undefined>;
@@ -12,16 +12,26 @@ export function trustsProxy(env: Env = process.env): boolean {
   return value === "1" || value === "true";
 }
 
+/** Throws in production when `TRUST_PROXY` is unset or empty, so the operator chooses it openly. */
+export function requireProxySetting(env: Env): void {
+  if (env.NODE_ENV !== "production" || env.TRUST_PROXY?.trim()) return;
+  throw new Error(
+    "TRUST_PROXY is not set. Set it to 1 (or true) when the app runs behind a proxy that appends the " +
+      "client address to X-Forwarded-For, or to 0 (or false) when there is no such proxy; then " +
+      "sign-in links have no limit per client address.",
+  );
+}
+
 /**
  * The client address used for the per-IP sign-in limit.
  *
  * Next.js passes a client-sent `X-Forwarded-For` through unchanged, so the header is only read when
  * `TRUST_PROXY` says a proxy sits in front. Then the rightmost entry is the address that proxy saw;
- * entries left of it come from the client and may be forged. Without a trusted proxy, or without a
- * valid address, every request shares `UNTRUSTED_IP_KEY`.
+ * entries left of it come from the client and may be forged. Requests without a valid address share
+ * `UNTRUSTED_IP_KEY`. Without a trusted proxy the address is unknown: null, so no per-IP limit.
  */
-export function clientIpKey(headers: Headers, env: Env = process.env): string {
-  if (!trustsProxy(env)) return UNTRUSTED_IP_KEY;
+export function clientIpKey(headers: Headers, env: Env = process.env): string | null {
+  if (!trustsProxy(env)) return null;
   const last = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
   return isIP(last) ? last : UNTRUSTED_IP_KEY;
 }
