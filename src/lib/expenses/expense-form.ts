@@ -87,6 +87,11 @@ const descriptionSchema = z
 
 const spentOnSchema = z.iso.date().refine((date) => date >= FIRST_DATE && date <= LAST_DATE);
 
+/** True for a date an expense can have, as `YYYY-MM-DD`. */
+export function isSpentOn(value: unknown): value is string {
+  return spentOnSchema.safeParse(value).success;
+}
+
 /** Today's calendar date as `YYYY-MM-DD` in the server's time zone. */
 export function todayIso(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");

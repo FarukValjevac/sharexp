@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, signIn, test, uniqueEmail } from "./auth";
+import { insertExpenses } from "./db";
 import { createGroup, inviteLink, joinedMember } from "./groups";
 
 /** Adds an expense from the open group page with everything chosen; ends on the group page. */
@@ -183,6 +184,71 @@ test("ignores invalid filters and says why", async ({ page }) => {
   await expect(page.getByLabel("Date to")).toHaveAccessibleDescription(
     "The end date is before the start date, so both dates were ignored.",
   );
+});
+
+test("pages through a long filtered list, showing every match exactly once", async ({ page }) => {
+  await signIn(page, uniqueEmail());
+  const id = await createGroup(page, `Long ${randomUUID().slice(0, 8)}`, "EUR");
+  await insertExpenses(id, "Coffee", 110);
+  await insertExpenses(id, "Tea", 30);
+
+  // The group page: the latest 20, the real total and a link to the rest.
+  await page.reload();
+  const latest = page.getByRole("region", { name: "Expenses" });
+  await expect(latest.getByRole("listitem")).toHaveCount(20);
+  await expect(page.getByText("140 expenses", { exact: true })).toBeVisible();
+  await latest.getByRole("link", { name: "Show all 140 expenses" }).click();
+  await expect(page.getByText("140 expenses.", { exact: true })).toBeVisible();
+  await expect(results(page)).toHaveCount(50);
+
+  await page.getByLabel("Description contains").fill("coffee");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/[?&]q=coffee(&|$)/);
+  const pages = page.getByRole("navigation", { name: "Expense pages" });
+  const older = pages.getByRole("link", { name: "Older" });
+  const newest = pages.getByRole("link", { name: "Newest" });
+  const seen: string[] = [];
+  for (const size of [50, 50, 10]) {
+    await expect(newest).toHaveCount(seen.length === 0 ? 0 : 1);
+    if (seen.length > 0) await expect(results(page).first()).not.toHaveText(seen.at(-50)!);
+    await expect(results(page)).toHaveCount(size);
+    await expect(page.getByText("110 expenses match.")).toBeVisible();
+    seen.push(...(await results(page).allTextContents()));
+    if (size === 50) await older.click();
+  }
+  await expect(older).toHaveCount(0);
+  const all = Array.from({ length: 110 }, (_, n) => `Coffee ${n + 1}`);
+  expect([...seen].sort()).toEqual(all.sort());
+
+  // Submitting the filters again starts at the newest page; so does "Newest", with the filter on.
+  const lastPage = page.url();
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(results(page).first()).toHaveText(seen[0]!);
+  expect(new URL(page.url()).searchParams.has("before")).toBe(false);
+  await page.goto(lastPage);
+  await newest.click();
+  await expect(page).toHaveURL(`/groups/${id}/expenses?q=coffee`);
+  await expect(results(page).first()).toHaveText(seen[0]!);
+
+  // A malformed cursor shows the newest page.
+  await page.goto(`/groups/${id}/expenses?q=coffee&before=2026-12-05_1_nope`);
+  await expect(results(page).first()).toHaveText(seen[0]!);
+  await expect(newest).toHaveCount(0);
+});
+
+test("edit and delete links name the expense's date and amount", async ({ page, baseURL }) => {
+  await signIn(page, uniqueEmail());
+  const id = await createGroup(page, `Names ${randomUUID().slice(0, 8)}`, "EUR");
+  await insertExpenses(id, "Coffee", 1);
+  await page.goto(`/groups/${id}/expenses`);
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  await expect(link("Edit Coffee 1, Dec 1, 2026, €10.01")).toHaveText("Edit");
+  await expect(link("Delete Coffee 1, Dec 1, 2026, €10.01")).toHaveText("Delete");
+
+  await page.context().addCookies([{ name: "NEXT_LOCALE", value: "de", url: baseURL! }]);
+  await page.reload();
+  await expect(link("Coffee 1 bearbeiten, 01.12.2026, 10,01 €")).toHaveText("Bearbeiten");
+  await expect(link("Coffee 1 löschen, 01.12.2026, 10,01 €")).toHaveText("Löschen");
 });
 
 test("non-members get 404 and signed-out visitors are sent to sign in", async ({

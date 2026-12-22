@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { currencyLabel } from "@/lib/currencies";
+import { formatExpenseCursor, parseExpenseCursor } from "@/lib/expenses/cursor";
 import { FIRST_DATE, LAST_DATE } from "@/lib/expenses/expense-form";
 import {
   currencyChoices,
@@ -14,7 +15,12 @@ import {
   hasFilters,
   parseExpenseFilters,
 } from "@/lib/expenses/filters";
-import { listExpenseCurrencies, listExpensePeople, listExpenses } from "@/lib/expenses/queries";
+import {
+  countExpenses,
+  expensePage,
+  listExpenseCurrencies,
+  listExpensePeople,
+} from "@/lib/expenses/queries";
 import { requireMembership } from "@/lib/groups/membership";
 import { listMembers } from "@/lib/groups/queries";
 import { pageTitle } from "@/lib/site";
@@ -45,11 +51,22 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
     listExpensePeople(access),
     listExpenseCurrencies(access),
   ]);
+  const query = await searchParams;
   const people = filterPeople(members, onExpenses);
-  const { filters, errors, values } = parseExpenseFilters(await searchParams, {
+  const { filters, errors, values } = parseExpenseFilters(query, {
     people: people.map((person) => person.userId),
   });
-  const expenses = await listExpenses(access, filters);
+  const before = parseExpenseCursor(query.before);
+  const [page, total] = await Promise.all([
+    expensePage(access, { filters, before }),
+    countExpenses(access, filters),
+  ]);
+  /** This page's address with the same filters, at the newest page or after `cursor`. */
+  const pageHref = (cursor?: string) => {
+    const params = Object.entries({ ...values, before: cursor ?? "" }).filter(([, v]) => v);
+    const search = new URLSearchParams(params).toString();
+    return `/groups/${group.id}/expenses${search && `?${search}`}`;
+  };
   const currencies = currencyChoices(usedCurrencies, group.currency, filters.currency);
   const filtered = hasFilters(filters);
   // A deleted account is only ever a former member: its label says enough.
@@ -71,9 +88,7 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
     );
   };
   const field = "flex min-w-0 flex-col gap-1";
-  const count = filtered
-    ? t("count", { count: expenses.length })
-    : t("countAll", { count: expenses.length });
+  const count = t(filtered ? "count" : "countAll", { count: total });
 
   return (
     <main className="flex flex-1 flex-col items-stretch gap-5 pt-8 pb-24">
@@ -229,15 +244,34 @@ export default async function ExpenseSearchPage({ params, searchParams }: Props)
         <h2 id="results" className="text-xl font-extrabold">
           {t("results")}
         </h2>
-        {expenses.length === 0 ? (
+        {total === 0 ? (
           <EmptyState icon={filtered ? SearchX : Receipt} title={count} />
         ) : (
           <>
             <p className="text-muted-foreground font-semibold">{count}</p>
-            <ExpenseList groupId={group.id} expenses={expenses} />
+            {page.items.length === 0 ? (
+              <EmptyState icon={Receipt} title={t("noOlder")} />
+            ) : (
+              <ExpenseList groupId={group.id} expenses={page.items} />
+            )}
           </>
         )}
       </section>
+
+      {(before || page.older) && (
+        <nav aria-label={t("pages")} className="flex flex-wrap gap-2">
+          {before && (
+            <Button asChild variant="outline">
+              <Link href={pageHref()}>{t("newest")}</Link>
+            </Button>
+          )}
+          {page.older && (
+            <Button asChild variant="outline">
+              <Link href={pageHref(formatExpenseCursor(page.older))}>{t("older")}</Link>
+            </Button>
+          )}
+        </nav>
+      )}
     </main>
   );
 }

@@ -267,8 +267,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
   user id, marked `isMember: false`. `myBalance(access)` is the signed-in member's balance for leave checks. The group
   page's Balances section shows each line as "owes X" / "is owed X" / "settled" in the group currency.
 - E2E: `addExpense(page, { description, amount })` in `e2e/groups.ts` adds an even split paid by the signed-in
-  user from the open group page. Edit and delete links have accessible names "Edit <description>" and
-  "Delete <description>". `e2e/expenses.spec.ts` covers adding, editing, deleting, the activity feed and 404s;
+  user from the open group page; `insertExpenses(groupId, description, count)` in `e2e/db.ts` adds many at once.
+  `e2e/expenses.spec.ts` covers adding, editing, deleting, the activity feed and 404s;
   `e2e/balances.spec.ts` covers balances, former members and leaving with a balance.
 - Currency: the form has a currency select (`expenseCurrencies(home)`: the ECB list plus a home currency the
   ECB does not publish; default the home currency). `parseExpenseForm` checks and splits in the chosen
@@ -278,6 +278,12 @@ This file has the rules and the detail per area. The commands, the folder map, t
   currency the ECB does not publish; no lookup) or `lookup` (`findRate`, then `convertWithRates`). No rate →
   `currency: "unavailable"`; a converted total of 0 or above the limit → `amount: "converted_zero"` /
   `"converted_too_large"`; nothing is saved. The edit page shows the original amount and currency.
+- The group page shows the latest 20 expenses (`expensePage` with a limit), the real total (`countExpenses`) and,
+  when there are more, a link to the full list. Only exports read every expense (`listExpenses`); balances read every
+  share (`listGroupShares`).
+- Edit and delete links show only "Edit" and "Delete"; their accessible names tell similar entries apart, with date and
+  amount formatted like the visible text: "Edit <description>, <date>, <amount>" and "Edit payment: <from> paid <to>
+  <amount>, <date>" (`editLabel`, `deleteLabel` in the `Group` messages). The name always contains the visible word.
 - `ExpenseList` (`expense-list.tsx`, on the group page and the search page) shows the home amount, the original for a
   foreign expense ("€93.42 (USD 100.00)") and "rate of <date>" when `rate_date` is not `spent_on`. The activity feed
   keeps the home-currency snapshot.
@@ -307,9 +313,13 @@ This file has the rules and the detail per area. The commands, the folder map, t
   `FIRST_DATE` and `LAST_DATE`, inclusive on `spent_on`; an end before the start drops both. Currency: an ISO
   4217 code, compared with `original_currency` (the currency as entered); the select offers
   `currencyChoices` (home currency plus those used, `listExpenseCurrencies`).
-- `listExpenses(access, filters)` (`queries.ts`) applies them; participant is an `exists` over
-  `expense_shares`. Errors show as text under the field (`aria-describedby`, `aria-invalid`).
-- E2E: `e2e/search.spec.ts` combines filters, reloads, opens a shared link as another member, checks invalid
+- `expensePage(access, { filters, before, limit })` and `countExpenses(access, filters)` (`queries.ts`) apply them;
+  participant is an `exists` over `expense_shares`. The count line shows all matches, not the page. Errors show as text under the field (`aria-describedby`, `aria-invalid`).
+- Paging: 50 a page, newest first by `spent_on`, `created_at`, `id`, with a keyset cursor
+  `?before=<date>_<microseconds>_<id>` (`formatExpenseCursor`, `parseExpenseCursor` in `src/lib/expenses/cursor.ts`,
+  pure, on top of the activity feed's cursor). "Older" and "Newest" keep the filters; submitting or clearing the form
+  drops the cursor, and a malformed one shows the newest page. Never page with an offset.
+- E2E: `e2e/search.spec.ts` pages through a long filtered list, combines filters, reloads, opens a shared link as another member, checks invalid
   values and 404 for non-members (signed-out visitors go to sign-in like on every page).
 
 ## Currencies and rates
