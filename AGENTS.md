@@ -124,7 +124,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
   (EN and DE, light and dark, zero WCAG 2.1 A/AA violations, no horizontal scrolling at 375 and 1440 px) in
   `a11y.spec.ts`: add new pages to its list.
 - `scripts/`: `tsx` scripts (`seed.ts`).
-- `.github/workflows/ci.yml`: CI, started by hand only (push and pull request triggers are paused).
+- `.github/workflows/ci.yml`: CI on every pull request and on pushes to `main` (all gates and the end-to-end tests); can
+  also be started by hand.
 - `.claude/`: Claude Code configuration; `.claude/skills` links to `skills/`. Prettier skips it.
 
 ## Conventions
