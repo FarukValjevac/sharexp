@@ -96,6 +96,7 @@
       "title": "Invite people",
       "intro": "Anyone with this link can join the group after signing in.",
       "linkLabel": "Invite link",
+      "validUntil": "Valid until {date}. After that, this page shows a new link.",
       "copy": "Copy link",
       "revoke": "Revoke link",
       "revokeHint": "Revoking stops the current link from working and makes a new one.",
@@ -317,7 +318,7 @@
     "joinIntro": "You were invited to share expenses in this group. Its members will see your email address.",
     "join": "Join {group}",
     "invalidTitle": "This invite link is not valid",
-    "invalidBody": "The link was revoked or is incomplete. Ask a member of the group for the current link.",
+    "invalidBody": "The link has expired, was revoked or is incomplete. Ask a member of the group for the current link.",
     "home": "Go to the start page"
   },
   "NotFound": {
@@ -421,7 +422,7 @@
     "stored": {
       "heading": "What we store",
       "email": "Your email address, which is your account. Other members of your groups see it.",
-      "groups": "The groups you create or join: name, home currency, members, when each member joined, and the invite link.",
+      "groups": "The groups you create or join: name, home currency, members, when each member joined, and the group's invite links with when they expire.",
       "expenses": "Expenses: description, amount and currency as entered, date, who paid, who shares it and how it was split.",
       "payments": "Payments between members: who paid whom, amount, date and an optional note.",
       "activity": "Activity entries: who added, changed or deleted an expense or payment, and who joined, left or was removed from a group or revoked an invite.",
@@ -438,6 +439,7 @@
     "retention": {
       "heading": "How long we keep it",
       "groups": "Groups, expenses, payments and activity are kept as long as the app runs; nothing deletes them automatically. They stay when you leave a group, because the other members' balances depend on them.",
+      "invites": "An invite link works for 7 days, or until the group's creator revokes it. After that nobody can join with it, but it stays stored with the group.",
       "sessions": "A session lasts 30 days or until you sign out. Expired sessions are deleted when you sign in again.",
       "tokens": "A sign-in link works once and for 15 minutes. It is deleted a day after it expires, the next time anyone requests a link.",
       "requests": "Entries in the sign-in request log, including the IP address, are deleted after 15 minutes, the next time anyone requests a link.",

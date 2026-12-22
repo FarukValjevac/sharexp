@@ -20,7 +20,7 @@ const STORED = [
   "rates",
   "preferences",
 ] as const;
-const RETENTION = ["groups", "sessions", "tokens", "requests", "rates"] as const;
+const RETENTION = ["groups", "invites", "sessions", "tokens", "requests", "rates"] as const;
 
 /** What is stored, why and for how long; open to everyone, signed in or not. */
 export default async function PrivacyPage() {

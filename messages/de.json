@@ -96,6 +96,7 @@
       "title": "Leute einladen",
       "intro": "Wer diesen Link hat, kann der Gruppe nach der Anmeldung beitreten.",
       "linkLabel": "Einladungslink",
+      "validUntil": "Gültig bis {date}. Danach zeigt diese Seite einen neuen Link.",
       "copy": "Link kopieren",
       "revoke": "Link widerrufen",
       "revokeHint": "Nach dem Widerrufen funktioniert der aktuelle Link nicht mehr und es gibt einen neuen.",
@@ -317,7 +318,7 @@
     "joinIntro": "Du wurdest eingeladen, Ausgaben in dieser Gruppe zu teilen. Die Mitglieder sehen deine E-Mail-Adresse.",
     "join": "{group} beitreten",
     "invalidTitle": "Dieser Einladungslink ist ungültig",
-    "invalidBody": "Der Link wurde widerrufen oder ist unvollständig. Frag ein Mitglied der Gruppe nach dem aktuellen Link.",
+    "invalidBody": "Der Link ist abgelaufen, wurde widerrufen oder ist unvollständig. Frag ein Mitglied der Gruppe nach dem aktuellen Link.",
     "home": "Zur Startseite"
   },
   "NotFound": {
@@ -421,7 +422,7 @@
     "stored": {
       "heading": "Was wir speichern",
       "email": "Deine E-Mail-Adresse, sie ist dein Konto. Die anderen Mitglieder deiner Gruppen sehen sie.",
-      "groups": "Die Gruppen, die du anlegst oder denen du beitrittst: Name, Hauptwährung, Mitglieder, wann jedes Mitglied beigetreten ist, und der Einladungslink.",
+      "groups": "Die Gruppen, die du anlegst oder denen du beitrittst: Name, Hauptwährung, Mitglieder, wann jedes Mitglied beigetreten ist, und die Einladungslinks der Gruppe mit ihrem Ablaufdatum.",
       "expenses": "Ausgaben: Beschreibung, Betrag und Währung wie eingegeben, Datum, wer bezahlt hat, wer sie teilt und wie sie aufgeteilt wurde.",
       "payments": "Zahlungen zwischen Mitgliedern: wer wem gezahlt hat, Betrag, Datum und eine optionale Notiz.",
       "activity": "Aktivitätseinträge: wer eine Ausgabe oder Zahlung hinzugefügt, geändert oder gelöscht hat und wer einer Gruppe beigetreten ist, sie verlassen hat, entfernt wurde oder einen Einladungslink widerrufen hat.",
@@ -438,6 +439,7 @@
     "retention": {
       "heading": "Wie lange wir es aufbewahren",
       "groups": "Gruppen, Ausgaben, Zahlungen und Aktivität bleiben, solange die App läuft; nichts löscht sie automatisch. Sie bleiben auch, wenn du eine Gruppe verlässt, weil die Salden der anderen Mitglieder von ihnen abhängen.",
+      "invites": "Ein Einladungslink funktioniert 7 Tage lang oder bis die Person, die die Gruppe angelegt hat, ihn widerruft. Danach kann niemand mehr damit beitreten, er bleibt aber bei der Gruppe gespeichert.",
       "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
       "tokens": "Ein Anmeldelink funktioniert einmal und 15 Minuten lang. Er wird einen Tag nach Ablauf gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "requests": "Einträge im Anfrageprotokoll, samt IP-Adresse, werden nach 15 Minuten gelöscht, sobald jemand das nächste Mal einen Link anfordert.",

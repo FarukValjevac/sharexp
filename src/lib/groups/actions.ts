@@ -77,8 +77,8 @@ export async function removeMember(form: FormData): Promise<void> {
 
 /**
  * "Join" on the invite page: adds the signed-in user to the group of an active link and opens the
- * group. Safe to send twice; a member stays a member. An unknown or revoked link goes back to the
- * invite page, which says it is not valid.
+ * group. Safe to send twice; a member stays a member. An unknown, revoked or expired link goes back
+ * to the invite page, which says it is not valid.
  */
 export async function acceptInvite(form: FormData): Promise<void> {
   const token = form.get("token");

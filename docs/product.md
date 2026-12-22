@@ -89,7 +89,8 @@ Decided by the owner (2026-12-19):
 - **Members are shown by email:** there are no profiles; group pages list each member's email address.
 - **The group creator cannot leave:** the page says so; the group keeps its creator.
 - **Invite links:** any member sees the group's invite link and can copy and share it. Only the creator
-  can revoke it; revoking makes a new link and the old one stops working. A removed member can rejoin
+  can revoke it; revoking makes a new link and the old one stops working. A link works for 7 days; after that it is
+  "not valid", and the next member who opens the group page gets a new one. A removed member can rejoin
   with the current link (the creator revokes the link to prevent that).
 - **Deleting an account with a balance:** refused, as for leaving. While the balance in any group, current or
   former, is not zero, the delete page lists those groups and amounts; settle up first.

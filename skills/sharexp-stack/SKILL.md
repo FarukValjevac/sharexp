@@ -162,11 +162,14 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
 
 - Table `group_invites`: the token is stored as is (32 random bytes, base64url, unique) so members can show
   the link again; it grants membership of that one group, never a sign-in. A partial unique index keeps one
-  active (not revoked) invite per group. `insertGroup` creates it; `getInviteToken(access)` creates one
-  lazily for groups that have none.
+  unrevoked invite per group. `insertGroup` creates it; `getActiveInvite(access)` creates one lazily for
+  groups that have none.
+- A link works for 7 days (`INVITE_TTL_MS`, stored in `expires_at`). `getActiveInvite` replaces an expired link
+  when a member opens the group page: it sets `revoked_at` and inserts the next one in one transaction, without
+  an `invite_revoked` entry. Expired and revoked rows are kept.
 - Rules (`docs/product.md`): any member sees and copies the link; only the creator revokes it
   (`canRevokeInvite`), which makes a new one; a removed member may rejoin with the current link.
-- Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown or revoked →
+- Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown, revoked or expired →
   not valid; signed out → sign in with `next=/invite/<token>`; member → group page; otherwise join).
   Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and inserts the member
   with `on conflict do nothing`, so joining twice is harmless and a concurrent revoke wins.
@@ -175,7 +178,8 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   `referrer: "no-referrer"`. Absolute links are built from `appUrl()`, never from request headers.
 - Copying uses `CopyButton` (`src/components/copy-button.tsx`): a translated label and a `role="status"`
   region that announces "Copied" (or a hint to copy by hand). Show the link as text too (readonly input).
-- E2E: `createGroup(page, name)` and `inviteLink(page)` in `e2e/groups.ts`. Reading the clipboard needs
+- E2E: `createGroup(page, name)` and `inviteLink(page)` in `e2e/groups.ts`; `expireInvite(link)` in
+  `e2e/db.ts` puts a link's expiry in the past. Reading the clipboard needs
   `context.grantPermissions(["clipboard-read", "clipboard-write"])`.
 
 ## Leaving and removal
