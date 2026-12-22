@@ -210,7 +210,7 @@
       },
       "amount": {
         "invalid": "Enter an amount, e.g. 12.50.",
-        "too_many_decimals": "Use at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
+        "too_many_decimals": "{digits, plural, =0 {Use a whole number, without decimals.} one {Use at most # decimal.} other {Use at most # decimals.}}",
         "not_positive": "Enter an amount above 0.",
         "too_large": "The amount is too large.",
         "converted_zero": "Converted into {home} the amount is 0. Enter a larger amount.",
@@ -230,7 +230,7 @@
       "value": {
         "shares": "Enter a whole number from 1 to 1000.",
         "percent": "Enter a percentage above 0 and up to 100, with at most two decimals.",
-        "exact": "Enter an amount of 0 or more, with at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}."
+        "exact": "{digits, plural, =0 {Enter an amount of 0 or more, without decimals.} one {Enter an amount of 0 or more, with at most # decimal.} other {Enter an amount of 0 or more, with at most # decimals.}}"
       },
       "split": {
         "percent_sum": "The percentages add up to {total}%, not 100%.",
@@ -272,7 +272,7 @@
       },
       "amount": {
         "invalid": "Enter an amount, e.g. 12.50.",
-        "too_many_decimals": "Use at most {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
+        "too_many_decimals": "{digits, plural, =0 {Use a whole number, without decimals.} one {Use at most # decimal.} other {Use at most # decimals.}}",
         "not_positive": "Enter an amount above 0.",
         "too_large": "The amount is too large."
       },
