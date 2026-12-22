@@ -40,21 +40,21 @@ export async function ActivityList({ items }: Pick<ActivityPage, "items">) {
             {item.type === "expense"
               ? t("entry", {
                   kind: item.entry.kind,
-                  email: user(item.entry.actorEmail),
+                  name: user(item.entry.actorEmail),
                   description: item.entry.description,
                   amount: money(item.entry.amountMinor, item.entry.currency),
                 })
               : item.type === "payment"
                 ? t("payment", {
                     kind: item.entry.kind,
-                    email: user(item.entry.actorEmail),
+                    name: user(item.entry.actorEmail),
                     from: user(item.entry.fromEmail),
                     to: user(item.entry.toEmail),
                     amount: money(item.entry.amountMinor, item.entry.currency),
                   })
                 : t("membership", {
                     kind: item.entry.kind,
-                    email: user(item.entry.actorEmail),
+                    name: user(item.entry.actorEmail),
                     // Only a removal has a subject.
                     subject: item.entry.subjectId === null ? "" : user(item.entry.subjectEmail),
                   })}

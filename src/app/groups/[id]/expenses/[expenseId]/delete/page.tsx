@@ -60,7 +60,7 @@ export default async function DeleteExpensePage({ params }: Props) {
       <p>
         {t("body", {
           amount: formatMoney(expense.amountMinor, expense.currency, locale),
-          email: user(expense.payerEmail),
+          name: user(expense.payerEmail),
         })}
       </p>
     </ConfirmPanel>

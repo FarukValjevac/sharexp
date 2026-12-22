@@ -340,7 +340,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
                   <Button asChild variant="outline" size="sm" className="ms-auto">
                     <Link
                       href={`/groups/${group.id}/members/${member.userId}/remove`}
-                      aria-label={t("remove.label", { email: label(member.email) })}
+                      aria-label={t("remove.label", { name: label(member.email) })}
                     >
                       {t("remove.action")}
                     </Link>
