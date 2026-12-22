@@ -2,9 +2,10 @@ import "server-only";
 
 import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { groupInvites, groupMembers, groups, membershipActivity, users } from "@/db/schema";
+import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
 import { expiresAt } from "@/lib/auth/tokens";
 import { generateInviteToken, INVITE_TTL_MS, type InviteLookup } from "./invites";
+import { lockAccount } from "./lock";
 import type { GroupAccess } from "./membership";
 import { inviteRevokedEntry, joinedEntry } from "./membership-activity";
 
@@ -115,8 +116,9 @@ export async function findInvite(token: string, userId: string | null): Promise<
 /**
  * Adds `userId` to the group of an active invite and records the join in the same transaction;
  * does nothing when they are a member already.
- * Returns the group id, or null when the link is unknown, revoked or expired. The invite row is locked so a
- * revoke running at the same time either happens first (and the join fails) or waits.
+ * Returns the group id, or null when the link is unknown, revoked or expired, or the account has
+ * been deleted meanwhile. The invite row is locked so a revoke running at the same time either
+ * happens first (and the join fails) or waits; `lockAccount` does the same for the account.
  */
 export async function joinByInvite(token: string, userId: string): Promise<string | null> {
   return db.transaction(async (tx) => {
@@ -133,8 +135,7 @@ export async function joinByInvite(token: string, userId: string): Promise<strin
       .limit(1)
       .for("share");
     if (!invite) return null;
-    // Waits while this user's account is being deleted, so no group is added after its checks.
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("share");
+    if (!(await lockAccount(tx, userId))) return null;
     const joined = await tx
       .insert(groupMembers)
       .values({ groupId: invite.groupId, userId })

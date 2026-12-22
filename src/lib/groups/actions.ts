@@ -2,6 +2,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { signInPath } from "@/lib/auth/safe-next";
 import { requireUser } from "@/lib/auth/session";
 import { isCurrencyCode } from "@/lib/currencies";
 import { myBalance } from "@/lib/expenses/balance-queries";
@@ -38,7 +39,8 @@ export async function createGroup(
     };
   }
   const id = await insertGroup(user.id, result.data);
-  redirect(`/groups/${id}`);
+  // No id: the account was deleted meanwhile, so the user is signed out.
+  redirect(id ? `/groups/${id}` : signInPath("/groups/new"));
 }
 
 /** "Revoke link" on the group page (creator only): the old link stops working and a new one replaces it. */

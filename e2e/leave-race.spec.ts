@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, signIn, test, uniqueEmail } from "./auth";
-import { holdLock } from "./db";
+import { countGroups, holdLock } from "./db";
 import { addExpense, addPayment, createGroup, inviteLink, joinedMember } from "./groups";
 
-// Leaving and a change to the balances at the same time: an open transaction stops the first request
-// at a known point, and the second is sent while it waits.
+// Two requests at the same time, mostly leaving and a change to the balances: an open transaction
+// stops the first request at a known point, and the second is sent while it waits.
 
 type Lock = Awaited<ReturnType<typeof holdLock>>;
 
@@ -34,6 +34,14 @@ const holdMembership = (email: string) =>
 /** Stops a request that inserts a row pointing at the user `email`, after its checks. */
 const holdUser = (email: string) =>
   holdLock((query) => query`select 1 from users where email = ${email} for update`);
+
+/** Stops the deletion of the account `email` near its end, after it ended the memberships. */
+const holdSessions = (email: string) =>
+  holdLock(
+    (query) => query`
+      select 1 from sessions s join users u on u.id = s.user_id
+      where u.email = ${email} for update of s`,
+  );
 
 const stopped = (lock: Lock, count: number) => expect.poll(lock.waiting).toBe(count);
 
@@ -112,6 +120,49 @@ for (const kind of ["an expense", "a payment"] as const) {
   });
 }
 
+for (const change of [
+  { what: "an expense is being edited", link: "Edit Dinner", amount: "40.00", owe: "€5.00" },
+  { what: "a payment is being edited", link: /^Edit payment/, amount: "10.00", owe: "€5.00" },
+  { what: "an expense is being deleted", link: "Delete Dinner", owed: "€15.00" },
+]) {
+  test(`a settled member cannot leave while ${change.what}`, async ({
+    page,
+    browser,
+    extraHTTPHeaders,
+  }) => {
+    const { id, email, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+    await addExpense(page, { description: "Dinner", amount: "30.00" });
+    await member.page.reload();
+    await addPayment(member.page, { to: email, amount: "15.00" });
+    await member.page.goto(`/groups/${id}/leave`);
+    await page.reload();
+    await page.getByRole("link", { name: change.link }).click();
+    if (change.amount) await page.getByLabel("Amount (EUR)", { exact: true }).fill(change.amount);
+    const submit = page.getByRole("button", {
+      name: change.amount ? "Save changes" : "Delete expense",
+    });
+    await expect(submit).toBeVisible();
+
+    const lock = await holdUser(email);
+    try {
+      await submit.click({ noWaitAfter: true });
+      await stopped(lock, 1);
+      await member.page.getByRole("button", { name: "Leave group" }).click({ noWaitAfter: true });
+      await stoppedOrAt(lock, member.page, "/");
+    } finally {
+      await lock.release();
+    }
+
+    await expect(page).toHaveURL(`/groups/${id}`);
+    const refusal = change.owe ? `You owe ${change.owe}.` : `You are owed ${change.owed}.`;
+    await expect(member.page.getByText(refusal)).toBeVisible();
+    const line = change.owe ? `owes ${change.owe}` : `is owed ${change.owed}`;
+    await expect(balanceOf(page, member.email)).toContainText(line);
+    await expect(balanceOf(page, member.email)).not.toContainText("former member");
+    await member.context.close();
+  });
+}
+
 test("a member who is leaving cannot delete a payment from a second tab", async ({
   page,
   browser,
@@ -168,4 +219,68 @@ test("deleting an account does not block an expense that names the user while it
   }
   await expect(member.page).toHaveURL("/");
   await member.context.close();
+});
+
+test("joining a group while the own account is being deleted adds nobody", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  await signIn(page, uniqueEmail());
+  const name = `Flat ${randomUUID().slice(0, 8)}`;
+  await createGroup(page, name, "EUR");
+  const link = await inviteLink(page);
+  const context = await browser.newContext({ extraHTTPHeaders });
+  const tab = await context.newPage();
+  const email = uniqueEmail();
+  await signIn(tab, email);
+  await tab.goto(link);
+  const deletion = await context.newPage();
+  await deletion.goto("/account/delete");
+
+  const lock = await holdSessions(email);
+  try {
+    await deletion.getByRole("button", { name: "Delete my account" }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await tab.getByRole("button", { name: `Join ${name}` }).click({ noWaitAfter: true });
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(tab).toHaveURL(/\/sign-in\?next=%2Finvite%2F/);
+  await expect(deletion).toHaveURL("/");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Members" }).getByRole("listitem")).toHaveCount(1);
+  await context.close();
+});
+
+test("creating a group while the own account is being deleted creates nothing", async ({
+  page,
+  context,
+}) => {
+  const email = uniqueEmail();
+  await signIn(page, email);
+  const name = `Flat ${randomUUID().slice(0, 8)}`;
+  await page.goto("/groups/new");
+  await page.getByLabel("Name").fill(name);
+  const deletion = await context.newPage();
+  await deletion.goto("/account/delete");
+
+  const lock = await holdSessions(email);
+  try {
+    await deletion.getByRole("button", { name: "Delete my account" }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await page.getByRole("button", { name: "Create group" }).click({ noWaitAfter: true });
+    // Stopped too, or through to the page of the new group.
+    await expect
+      .poll(async () => !page.url().endsWith("/groups/new") || (await lock.waiting()) === 2)
+      .toBe(true);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(deletion).toHaveURL("/");
+  await expect.poll(() => countGroups(name)).toBe(0);
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fgroups%2Fnew$/);
 });

@@ -5,6 +5,7 @@ import { db, type DbExecutor, type DbTransaction } from "@/db/client";
 import { groupMembers, groups, membershipActivity, users } from "@/db/schema";
 import type { UserEmail } from "@/lib/users/display";
 import { ensureInvite } from "./invite-queries";
+import { lockAccount } from "./lock";
 import { joinedEntry, membershipEndedEntry } from "./membership-activity";
 import type { NewGroup } from "./new-group";
 import type { GroupAccess } from "./membership";
@@ -84,9 +85,13 @@ export async function deleteMembership(
   return true;
 }
 
-/** Creates the group with `userId` as its creator and first member, and its invite link; returns its id. */
-export async function insertGroup(userId: string, input: NewGroup): Promise<string> {
+/**
+ * Creates the group with `userId` as its creator and first member, and its invite link; returns its
+ * id, or null when the account has been deleted meanwhile.
+ */
+export async function insertGroup(userId: string, input: NewGroup): Promise<string | null> {
   return db.transaction(async (tx) => {
+    if (!(await lockAccount(tx, userId))) return null;
     const [group] = await tx
       .insert(groups)
       .values({ name: input.name, currency: input.currency, createdBy: userId })
