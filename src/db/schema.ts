@@ -4,6 +4,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   numeric,
@@ -11,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -100,6 +102,8 @@ export const groups = pgTable(
   (t) => [
     check("groups_name_length", sql`char_length(${t.name}) between 1 and 80`),
     check("groups_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    // The target of the foreign keys that keep expenses and payments in the group's currency.
+    unique("groups_id_currency_unique").on(t.id, t.currency),
   ],
 );
 
@@ -164,9 +168,7 @@ export const expenses = pgTable(
   "expenses",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    groupId: uuid("group_id")
-      .notNull()
-      .references(() => groups.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").notNull(),
     description: text("description").notNull(),
     amountMinor: integer("amount_minor").notNull(),
     currency: char("currency", { length: 3 }).notNull(),
@@ -187,6 +189,11 @@ export const expenses = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    foreignKey({
+      name: "expenses_group_currency_fk",
+      columns: [t.groupId, t.currency],
+      foreignColumns: [groups.id, groups.currency],
+    }).onDelete("cascade"),
     check("expenses_description_length", sql`char_length(${t.description}) between 1 and 100`),
     check(
       "expenses_amount_range",
@@ -280,9 +287,7 @@ export const payments = pgTable(
   "payments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    groupId: uuid("group_id")
-      .notNull()
-      .references(() => groups.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").notNull(),
     fromUserId: uuid("from_user_id")
       .notNull()
       .references(() => users.id),
@@ -300,6 +305,11 @@ export const payments = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    foreignKey({
+      name: "payments_group_currency_fk",
+      columns: [t.groupId, t.currency],
+      foreignColumns: [groups.id, groups.currency],
+    }).onDelete("cascade"),
     check("payments_parties_differ", sql`${t.fromUserId} <> ${t.toUserId}`),
     check(
       "payments_amount_range",

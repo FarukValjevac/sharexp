@@ -5,6 +5,9 @@ import { databaseUrl } from "../src/db/url";
 // The same env files as the app under test, which is a production build.
 nextEnv.loadEnvConfig(process.cwd(), false);
 
+/** A connection to the database of the app under test, for writes the app itself never makes. */
+export const connect = () => postgres(databaseUrl());
+
 /** Moves the expiry of an invite link into the past, as if its 7 days were over. */
 export async function expireInvite(link: string): Promise<void> {
   const token = new URL(link).pathname.split("/").at(-1)!;
