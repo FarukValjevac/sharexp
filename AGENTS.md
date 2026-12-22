@@ -126,10 +126,12 @@ First Playwright run on a machine: `npx playwright install chromium`.
   and filtering expenses in `search.spec.ts`; the privacy page and footer in `privacy.spec.ts`; the account page and data export in
   `account-export.spec.ts`; deleting an account in `account-delete.spec.ts`; the activity feed (every entry kind, paging) in `activity.spec.ts`; the axe accessibility check of every page
   (EN and DE, light and dark, zero WCAG 2.1 A/AA violations, no horizontal scrolling at 375 and 1440 px) in
-  `a11y.spec.ts`: add new pages to its list.
+  `wcag.spec.ts` (one test per language and theme): add new pages to its list.
 - `scripts/`: `tsx` scripts (`seed.ts`).
-- `.github/workflows/ci.yml`: CI on every pull request and on pushes to `main` (all gates and the end-to-end tests); can
-  also be started by hand.
+- `.github/workflows/ci.yml`: CI on every pull request and on pushes to `main`; can also be started by hand. Job
+  `check` runs lint, format check, types and unit tests; job `e2e` runs the end-to-end tests in 3 parallel shards
+  (`--shard=<i>/3`), each with its own Postgres, Mailpit and build. Shards split the spec files in alphabetical order
+  by number of tests.
 - `.claude/`: Claude Code configuration; `.claude/skills` links to `skills/`. Prettier skips it.
 
 ## Conventions
@@ -148,7 +150,8 @@ First Playwright run on a machine: `npx playwright install chromium`.
 - `npm run test:e2e` builds and starts the app on `E2E_PORT` (default 3947) and fails if the port is taken; set
   another `E2E_PORT` then. `npm run dev` uses port 3000, Postgres host port 5433 (`DB_PORT`), the Mailpit mail
   catcher SMTP 1025 (`MAIL_SMTP_PORT`) and web UI/API http://localhost:8025 (`MAIL_UI_PORT`). Changing a Mailpit
-  port means changing `SMTP_URL` (app) or `MAILPIT_URL` (e2e, shell env only) to match.
+  port means changing `SMTP_URL` (app) or `MAILPIT_URL` (e2e, in the shell: Playwright reads env files only
+  when the run includes a spec that imports `e2e/db.ts`) to match.
 - Mail never leaves the machine in development: `SMTP_URL` defaults to the catcher. The e2e run sets `APP_URL` to
   its own server so links in mails point there. Use a unique address per test (`<uuid>@example.test`); never
   delete all mail in the catcher, other runs may share it.

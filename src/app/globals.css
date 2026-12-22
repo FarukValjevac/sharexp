@@ -7,7 +7,7 @@
 /*
  * Design tokens: bold and colourful. Deep violet band, ink outlines, hard offset shadows, candy avatar
  * colours and heavy geometric type (system fonts only, nothing is downloaded). Every colour pair used for
- * text meets WCAG AA (4.5:1) in both themes; `e2e/a11y.spec.ts` checks every page.
+ * text meets WCAG AA (4.5:1) in both themes; `e2e/wcag.spec.ts` checks every page.
  */
 :root {
   /* Surfaces and text */

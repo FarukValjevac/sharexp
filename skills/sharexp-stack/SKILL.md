@@ -486,7 +486,7 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
 - Icon-only buttons need a translated `aria-label`; decorative icons get `aria-hidden`. Toggles use `aria-pressed`.
 - Text contrast at least 4.5:1 (3:1 for large text and UI parts), in light and dark mode.
 - Errors are shown as text next to the field and announced, not signalled by colour alone.
-- `e2e/a11y.spec.ts` runs axe (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) on
+- `e2e/wcag.spec.ts` (one test per language and theme) runs axe (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) on
   every page in EN and DE, light and dark, and expects zero violations. A new page goes into its path list.
   Fix contrast through the tokens in `src/app/globals.css`, never in `src/components/ui/`; do not disable rules.
 
@@ -494,6 +494,9 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
 
 - Specs in `e2e/*.spec.ts`, Chromium only. `npm run test:e2e` runs a production build on `E2E_PORT` (default 3947) but does not start Postgres or Mailpit: run `npm run db:up` and `npm run db:migrate` first. That build does not read
   `.env.development*` while `db:migrate` does, so a custom `DATABASE_URL` belongs in `.env.local` or `.env`.
+- CI runs the specs in 3 parallel shards (`npm run test:e2e -- --shard=<i>/3`), each with its own database, mail
+  catcher and build, so a test never relies on data from another test. Shards take the files in alphabetical order
+  by number of tests; keep slow tests spread out.
 - Locate by role and accessible name (`getByRole("button", { name: "Dark mode" })`), then by text; CSS selectors
   or test ids only when nothing else works. Use web-first `expect(...)` assertions, never fixed waits.
 - Wait for hydration before clicking client controls (the smoke spec waits for `aria-pressed`).
