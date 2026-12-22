@@ -1,15 +1,18 @@
 name: CI
 
 on:
-  # push and pull_request are paused: this GitHub account has reached its Actions limit.
-  # Uncomment them once minutes are available again; until then run the workflow by hand.
-  # push:
-  #   branches: [main]
-  # pull_request:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to a pull request cancels its older run. Every other run gets its own group and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -53,9 +56,3 @@ jobs:
       - run: npm run db:migrate
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
