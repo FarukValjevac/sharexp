@@ -190,7 +190,17 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   Refusals, in this order: `creator` (the creator cannot leave), then `balance` (a balance other than zero,
   owed or owing, blocks leaving: "settle up before leaving" in `docs/product.md`; the decision carries
   `balanceMinor`). Refused pages say why ("You owe X" / "You are owed X") and show no leave button; the action
-  throws. Everyone else may leave.
+  goes back to the confirm page, which says why. Everyone else may leave.
+- One lock per group: leaving, removing a member and every added, edited or deleted expense or payment run in
+  `withGroupLock(access, run)` (`membership.ts`). It opens the transaction, takes the group's advisory lock
+  (`lockGroup`, `lock.ts`), reads the membership again (404 when it has ended) and calls `run(tx, access)`. So
+  nobody leaves between the check of a write and its insert, and no balance changes between the leave check and
+  the removal. Inside `run`, read everything the decision needs with `tx` and use the `access` it passes.
+  `deleteMembership` and the expense and payment writes take that `tx`. Never call the network inside (the rate
+  lookup runs before; the form is checked again under the lock) and never take a second group's lock there;
+  only `deleteAccount` holds several, in id order.
+- E2E: `e2e/leave-race.spec.ts` sends two requests in a fixed order while `holdLock` (`e2e/db.ts`) keeps a row
+  locked.
 - Removing a member with a balance stays allowed (product decision); their balance stays in the group's
   balances, marked as a former member, until settled.
 - `canRemoveMember(access, userId)`: only the creator, never themselves. `deleteMembership` never deletes the
@@ -378,9 +388,9 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
   says the suggestion changed (`role="alert"`). The payment is the full amount, dated today (`todayIso`), with
   no note, and lands in the payments list and the activity feed like any other. The confirm button
   (`confirm-button.tsx`, `useFormStatus`) is disabled while the form is sent.
-- No double recording: the action calls `recordSuggestedTransfer` (`queries.ts`), which takes a per-group
-  advisory lock (`pg_advisory_xact_lock(3, hashtext(groupId))`; the sign-in limit uses keys 1 and 2), computes
-  the suggestions and inserts the payment (`insertPaymentIn`) in one transaction. The balance queries take an
+- No double recording: the action calls `recordSuggestedTransfer` (`queries.ts`), which computes the
+  suggestions and inserts the payment (`insertPayment`) in `withGroupLock` (see Leaving and removal; the lock is
+  `pg_advisory_xact_lock(3, hashtext(groupId))`, the sign-in limit uses keys 1 and 2). The balance queries take an
   optional executor (`DbExecutor` from `src/db/client.ts`) for that. A check-then-write rule anywhere else
   follows the same pattern: lock, re-read with the same `tx`, write.
 - Too large: balances are not capped, so a suggestion may exceed `MAX_AMOUNT_MINOR`. `canMarkPaid` hides its
@@ -460,8 +470,8 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
   written "(former member)". The CSV export uses the English `CSV_DELETED_MEMBER`, like its header; the JSON
   export sets `deletedMember: true`.
 - `/account/delete` (`src/app/account/delete/page.tsx`) is the confirm page; `deleteMyAccount`
-  (`src/lib/account/actions.ts`) runs `deleteAccount` (`delete-queries.ts`): one transaction under the settle-up
-  lock of each group, refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in
+  (`src/lib/account/actions.ts`) runs `deleteAccount` (`delete-queries.ts`): one transaction under the
+  lock of each group (`lockGroup`), refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in
   any current or former group (`accountGroupBalances`). It passes each created group to `nextCreator` (earliest
   joined remaining member, ties by user id; none left: the group stays without members), ends the memberships
   (`left` entries), deletes sessions, sign-in tokens and sign-in requests of the email, and clears the email.

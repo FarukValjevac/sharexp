@@ -38,8 +38,8 @@ const listColumns = {
   createdAt: payments.createdAt,
 };
 
-function selectPayments() {
-  return db
+function selectPayments(executor: DbExecutor = db) {
+  return executor
     .select(listColumns)
     .from(payments)
     .innerJoin(sender, eq(sender.id, payments.fromUserId))
@@ -55,14 +55,15 @@ export async function listPayments({ group }: GroupAccess): Promise<PaymentListI
 
 /**
  * One payment of the group, or null for a malformed id, an unknown payment and a payment of another
- * group alike. Cached per request, like `requireMembership`.
+ * group alike. Cached per request, like `requireMembership`. Runs on `executor` (default: the pool).
  */
 export const getPayment = cache(async function getPayment(
   { group }: GroupAccess,
   paymentId: unknown,
+  executor: DbExecutor = db,
 ): Promise<PaymentListItem | null> {
   if (!isPaymentId(paymentId)) return null;
-  const [payment] = await selectPayments()
+  const [payment] = await selectPayments(executor)
     .where(and(eq(payments.id, paymentId.toLowerCase()), eq(payments.groupId, group.id)))
     .limit(1);
   return payment ?? null;
@@ -90,19 +91,10 @@ async function recordActivity(
 }
 
 /**
- * Stores a validated payment in the group's currency and an "added" activity entry in one
- * transaction; returns its id. Callers check the parties first (`paymentParties`).
+ * Stores a validated payment in the group's currency and an "added" activity entry; returns its id.
+ * Runs in the caller's `withGroupLock`, which checks the parties first (`paymentParties`).
  */
-export async function insertPayment(access: GroupAccess, input: PaymentWrite): Promise<string> {
-  assertStorablePayment(input);
-  return db.transaction((tx) => insertPaymentIn(tx, access, input));
-}
-
-/**
- * `insertPayment` inside a transaction the caller holds, for a caller that checks something in the
- * same transaction first (marking a suggested transfer as paid).
- */
-export async function insertPaymentIn(
+export async function insertPayment(
   tx: Tx,
   access: GroupAccess,
   input: PaymentWrite,
@@ -128,10 +120,12 @@ export async function insertPaymentIn(
 }
 
 /**
- * Replaces a payment of the group and records an "edited" entry in one transaction. Returns false
- * (and changes nothing) when the id is malformed or names no payment of this group.
+ * Replaces a payment of the group and records an "edited" entry. Runs in the caller's
+ * `withGroupLock`, which checks the parties first. Returns false (and changes nothing) when the id
+ * is malformed or names no payment of this group.
  */
 export async function updatePayment(
+  tx: Tx,
   access: GroupAccess,
   paymentId: unknown,
   input: PaymentWrite,
@@ -139,45 +133,45 @@ export async function updatePayment(
   assertStorablePayment(input);
   if (!isPaymentId(paymentId)) return false;
   const id = paymentId.toLowerCase();
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(payments)
-      .set({
-        fromUserId: input.fromUserId,
-        toUserId: input.toUserId,
-        amountMinor: input.amountMinor,
-        paidOn: input.paidOn,
-        note: input.note,
-        updatedAt: sql`now()`,
-      })
-      .where(and(eq(payments.id, id), eq(payments.groupId, access.group.id)))
-      .returning({ currency: payments.currency });
-    if (!row) return false;
-    await recordActivity(tx, access, "edited", id, { ...input, currency: row.currency });
-    return true;
-  });
+  const [row] = await tx
+    .update(payments)
+    .set({
+      fromUserId: input.fromUserId,
+      toUserId: input.toUserId,
+      amountMinor: input.amountMinor,
+      paidOn: input.paidOn,
+      note: input.note,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(payments.id, id), eq(payments.groupId, access.group.id)))
+    .returning({ currency: payments.currency });
+  if (!row) return false;
+  await recordActivity(tx, access, "edited", id, { ...input, currency: row.currency });
+  return true;
 }
 
 /**
- * Deletes a payment of the group and records a "deleted" entry with its snapshot in one
- * transaction. Returns false when the id is malformed or names no payment of this group.
+ * Deletes a payment of the group and records a "deleted" entry with its snapshot. Runs in the
+ * caller's `withGroupLock`. Returns false when the id is malformed or names no payment of this group.
  */
-export async function deletePayment(access: GroupAccess, paymentId: unknown): Promise<boolean> {
+export async function deletePayment(
+  tx: Tx,
+  access: GroupAccess,
+  paymentId: unknown,
+): Promise<boolean> {
   if (!isPaymentId(paymentId)) return false;
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .delete(payments)
-      .where(and(eq(payments.id, paymentId.toLowerCase()), eq(payments.groupId, access.group.id)))
-      .returning({
-        fromUserId: payments.fromUserId,
-        toUserId: payments.toUserId,
-        amountMinor: payments.amountMinor,
-        currency: payments.currency,
-      });
-    if (!row) return false;
-    await recordActivity(tx, access, "deleted", null, row);
-    return true;
-  });
+  const [row] = await tx
+    .delete(payments)
+    .where(and(eq(payments.id, paymentId.toLowerCase()), eq(payments.groupId, access.group.id)))
+    .returning({
+      fromUserId: payments.fromUserId,
+      toUserId: payments.toUserId,
+      amountMinor: payments.amountMinor,
+      currency: payments.currency,
+    });
+  if (!row) return false;
+  await recordActivity(tx, access, "deleted", null, row);
+  return true;
 }
 
 /**

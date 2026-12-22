@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, ne } from "drizzle-orm";
-import { db, type DbExecutor } from "@/db/client";
+import { db, type DbExecutor, type DbTransaction } from "@/db/client";
 import { groupMembers, groups, membershipActivity, users } from "@/db/schema";
 import type { UserEmail } from "@/lib/users/display";
 import { ensureInvite } from "./invite-queries";
@@ -56,32 +56,32 @@ export async function findMember(
 }
 
 /**
- * Deletes `userId`'s membership of the group, never the creator's, and records it in the same
- * transaction: leaving when `userId` is the signed-in user, otherwise a removal by them. Returns
- * false when there was nothing to delete (not a member, or the creator). Access ends at once:
- * every page and action checks the membership row through `requireMembership`.
+ * Deletes `userId`'s membership of the group, never the creator's, and records it: leaving when
+ * `userId` is the signed-in user, otherwise a removal by them. Runs in the caller's
+ * `withGroupLock`, after its checks. Returns false when there was nothing to delete (not a member,
+ * or the creator). Access ends at once: every page and action checks the membership row through
+ * `requireMembership`.
  */
 export async function deleteMembership(
+  tx: DbTransaction,
   { group, user }: GroupAccess,
   userId: string,
 ): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const deleted = await tx
-      .delete(groupMembers)
-      .where(
-        and(
-          eq(groupMembers.groupId, group.id),
-          eq(groupMembers.userId, userId),
-          ne(groupMembers.userId, group.createdBy),
-        ),
-      )
-      .returning({ userId: groupMembers.userId });
-    if (deleted.length === 0) return false;
-    await tx
-      .insert(membershipActivity)
-      .values({ groupId: group.id, ...membershipEndedEntry(user.id, userId) });
-    return true;
-  });
+  const deleted = await tx
+    .delete(groupMembers)
+    .where(
+      and(
+        eq(groupMembers.groupId, group.id),
+        eq(groupMembers.userId, userId),
+        ne(groupMembers.userId, group.createdBy),
+      ),
+    )
+    .returning({ userId: groupMembers.userId });
+  if (deleted.length === 0) return false;
+  await tx
+    .insert(membershipActivity)
+    .values({ groupId: group.id, ...membershipEndedEntry(user.id, userId) });
+  return true;
 }
 
 /** Creates the group with `userId` as its creator and first member, and its invite link; returns its id. */

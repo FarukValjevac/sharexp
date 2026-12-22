@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, exists, gte, ilike, lte, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { cache } from "react";
-import { db, type DbExecutor } from "@/db/client";
+import { db, type DbExecutor, type DbTransaction as Tx } from "@/db/client";
 import {
   type ExpenseActivityKind,
   expenseActivity,
@@ -25,8 +25,6 @@ import {
   type StoredBalanceExpense,
 } from "./records";
 import type { SplitMode } from "./split";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type ExpenseListItem = {
   id: string;
@@ -144,22 +142,24 @@ export type ExpenseDetail = ExpenseListItem & { shares: ExpenseShareDetail[] };
  * One expense of the group with its shares, or null for a malformed id, an unknown expense and an
  * expense of another group alike. Shares come in participant order: current members in join order,
  * then people who are no longer members, each by user id. Cached per request, like
- * `requireMembership`, so a page and its metadata share one lookup.
+ * `requireMembership`, so a page and its metadata share one lookup. Runs on `executor` (default: the
+ * pool).
  */
 export const getExpense = cache(async function getExpense(
   { group }: GroupAccess,
   expenseId: unknown,
+  executor: DbExecutor = db,
 ): Promise<ExpenseDetail | null> {
   if (!isExpenseId(expenseId)) return null;
   const id = expenseId.toLowerCase();
-  const [expense] = await db
+  const [expense] = await executor
     .select(listColumns)
     .from(expenses)
     .innerJoin(users, eq(users.id, expenses.paidBy))
     .where(and(eq(expenses.id, id), eq(expenses.groupId, group.id)))
     .limit(1);
   if (!expense) return null;
-  const shares = await db
+  const shares = await executor
     .select({
       userId: expenseShares.userId,
       email: users.email,
@@ -246,45 +246,49 @@ const originalColumns = ({ original }: ConvertedExpense) => ({
 
 /**
  * Stores a validated, already split and converted expense (total and shares in the group's
- * currency, the amount as entered and the rates used), its shares and an "added" activity entry in
- * one transaction; returns its id. Callers check payer and participants first.
+ * currency, the amount as entered and the rates used), its shares and an "added" activity entry;
+ * returns its id. Runs in the caller's `withGroupLock`, which checks payer and participants first.
  */
-export async function insertExpense(access: GroupAccess, input: ConvertedExpense): Promise<string> {
+export async function insertExpense(
+  tx: Tx,
+  access: GroupAccess,
+  input: ConvertedExpense,
+): Promise<string> {
   const { group, user } = access;
   assertStorableExpense(input);
   assertStorableConversion(input, group.currency);
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(expenses)
-      .values({
-        groupId: group.id,
-        description: input.description,
-        amountMinor: input.amountMinor,
-        currency: group.currency,
-        spentOn: input.spentOn,
-        ...originalColumns(input),
-        paidBy: input.paidBy,
-        splitMode: input.splitMode,
-        createdBy: user.id,
-      })
-      .returning({ id: expenses.id });
-    if (!row) throw new Error("Could not create expense");
-    await insertShares(tx, row.id, input);
-    await recordActivity(tx, access, "added", row.id, {
+  const [row] = await tx
+    .insert(expenses)
+    .values({
+      groupId: group.id,
       description: input.description,
       amountMinor: input.amountMinor,
       currency: group.currency,
-    });
-    return row.id;
+      spentOn: input.spentOn,
+      ...originalColumns(input),
+      paidBy: input.paidBy,
+      splitMode: input.splitMode,
+      createdBy: user.id,
+    })
+    .returning({ id: expenses.id });
+  if (!row) throw new Error("Could not create expense");
+  await insertShares(tx, row.id, input);
+  await recordActivity(tx, access, "added", row.id, {
+    description: input.description,
+    amountMinor: input.amountMinor,
+    currency: group.currency,
   });
+  return row.id;
 }
 
 /**
  * Replaces an expense of the group (with its amount as entered and conversion) and its shares, and
- * records an "edited" entry, in one transaction. Returns false (and changes nothing) when the id is
- * malformed or names no expense of this group.
+ * records an "edited" entry. Runs in the caller's `withGroupLock`, which checks payer and
+ * participants first. Returns false (and changes nothing) when the id is malformed or names no
+ * expense of this group.
  */
 export async function updateExpense(
+  tx: Tx,
   access: GroupAccess,
   expenseId: unknown,
   input: ConvertedExpense,
@@ -294,54 +298,54 @@ export async function updateExpense(
   assertStorableConversion(input, group.currency);
   if (!isExpenseId(expenseId)) return false;
   const id = expenseId.toLowerCase();
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(expenses)
-      .set({
-        description: input.description,
-        amountMinor: input.amountMinor,
-        spentOn: input.spentOn,
-        ...originalColumns(input),
-        paidBy: input.paidBy,
-        splitMode: input.splitMode,
-        updatedAt: sql`now()`,
-      })
-      .where(and(eq(expenses.id, id), eq(expenses.groupId, group.id)))
-      .returning({ id: expenses.id, currency: expenses.currency });
-    if (!row) return false;
-    await tx.delete(expenseShares).where(eq(expenseShares.expenseId, id));
-    await insertShares(tx, id, input);
-    await recordActivity(tx, access, "edited", id, {
+  const [row] = await tx
+    .update(expenses)
+    .set({
       description: input.description,
       amountMinor: input.amountMinor,
-      currency: row.currency,
-    });
-    return true;
+      spentOn: input.spentOn,
+      ...originalColumns(input),
+      paidBy: input.paidBy,
+      splitMode: input.splitMode,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(expenses.id, id), eq(expenses.groupId, group.id)))
+    .returning({ id: expenses.id, currency: expenses.currency });
+  if (!row) return false;
+  await tx.delete(expenseShares).where(eq(expenseShares.expenseId, id));
+  await insertShares(tx, id, input);
+  await recordActivity(tx, access, "edited", id, {
+    description: input.description,
+    amountMinor: input.amountMinor,
+    currency: row.currency,
   });
+  return true;
 }
 
 /**
  * Deletes an expense of the group (its shares go with it) and records a "deleted" entry with its
- * description and amount, in one transaction. Returns false when the id is malformed or names no
- * expense of this group.
+ * description and amount. Runs in the caller's `withGroupLock`. Returns false when the id is
+ * malformed or names no expense of this group.
  */
-export async function deleteExpense(access: GroupAccess, expenseId: unknown): Promise<boolean> {
+export async function deleteExpense(
+  tx: Tx,
+  access: GroupAccess,
+  expenseId: unknown,
+): Promise<boolean> {
   if (!isExpenseId(expenseId)) return false;
   const id = expenseId.toLowerCase();
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .delete(expenses)
-      .where(and(eq(expenses.id, id), eq(expenses.groupId, access.group.id)))
-      .returning({
-        description: expenses.description,
-        amountMinor: expenses.amountMinor,
-        currency: expenses.currency,
-      });
-    if (!row) return false;
-    // The expense is gone, so the entry keeps only the snapshot.
-    await recordActivity(tx, access, "deleted", null, row);
-    return true;
-  });
+  const [row] = await tx
+    .delete(expenses)
+    .where(and(eq(expenses.id, id), eq(expenses.groupId, access.group.id)))
+    .returning({
+      description: expenses.description,
+      amountMinor: expenses.amountMinor,
+      currency: expenses.currency,
+    });
+  if (!row) return false;
+  // The expense is gone, so the entry keeps only the snapshot.
+  await recordActivity(tx, access, "deleted", null, row);
+  return true;
 }
 
 /**

@@ -8,7 +8,7 @@ import { myBalance } from "@/lib/expenses/balance-queries";
 import { joinByInvite, replaceInvite } from "./invite-queries";
 import { canRevokeInvite, invitePath, isInviteTokenShaped } from "./invites";
 import { canLeaveGroup, canRemoveMember } from "./leave";
-import { requireMembership } from "./membership";
+import { requireMembership, withGroupLock } from "./membership";
 import { type NewGroupErrors, parseNewGroup } from "./new-group";
 import { deleteMembership, insertGroup } from "./queries";
 
@@ -51,14 +51,16 @@ export async function revokeInviteLink(form: FormData): Promise<void> {
 
 /**
  * "Leave group" on the leave confirm page: ends the signed-in user's membership and goes home.
- * `canLeaveGroup` decides whether they may (never the creator, never with a balance other than zero).
+ * `canLeaveGroup` decides whether they may (never the creator, never with a balance other than
+ * zero), with the balance read under the group's lock. Refused, the confirm page says why.
  */
 export async function leaveGroup(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
-  const decision = canLeaveGroup(access, await myBalance(access));
-  if (!decision.allowed) throw new Error("You cannot leave this group");
-  await deleteMembership(access, access.user.id);
-  redirect("/");
+  const left = await withGroupLock(access, async (tx, current) => {
+    const decision = canLeaveGroup(current, await myBalance(current, tx));
+    return decision.allowed && deleteMembership(tx, current, current.user.id);
+  });
+  redirect(left ? "/" : `/groups/${access.group.id}/leave`);
 }
 
 /**
@@ -70,8 +72,11 @@ export async function removeMember(form: FormData): Promise<void> {
   const userId = userIdSchema.safeParse(form.get("userId"));
   if (!userId.success) notFound();
   const target = userId.data.toLowerCase();
-  if (!canRemoveMember(access, target)) throw new Error("You cannot remove this member");
-  if (!(await deleteMembership(access, target))) notFound();
+  const removed = await withGroupLock(access, async (tx, current) => {
+    if (!canRemoveMember(current, target)) throw new Error("You cannot remove this member");
+    return deleteMembership(tx, current, target);
+  });
+  if (!removed) notFound();
   redirect(`/groups/${access.group.id}`);
 }
 
