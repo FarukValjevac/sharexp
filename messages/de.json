@@ -362,6 +362,7 @@
     "submit": "Anmeldelink senden",
     "errorInvalid": "Gib eine gültige E-Mail-Adresse ein.",
     "errorLimited": "Es wurden zu viele Anmeldelinks angefordert. Versuche es später noch einmal.",
+    "errorLimitedEmail": "Für diese E-Mail-Adresse wurden zu viele Anmeldelinks angefordert. Nutze den Link in der neuesten E-Mail.",
     "privacyLink": "Wie sharexp mit deinen Daten umgeht"
   },
   "CheckEmail": {

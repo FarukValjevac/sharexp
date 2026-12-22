@@ -6,13 +6,16 @@ import { redirect } from "next/navigation";
 import { sendMail } from "@/lib/mail";
 import { appUrl } from "@/lib/mail-config";
 import { clientIpKey } from "./client-ip";
-import { recordLoginRequest } from "./login-requests";
+import { recordLoginRequest, uncountLoginRequestForEmail } from "./login-requests";
 import { consumeLoginToken, createLoginToken } from "./login-tokens";
 import { createSession, deleteCurrentSession, findOrCreateUser } from "./session";
 import { requestSignIn } from "./sign-in-request";
 import { LOGIN_TOKEN_TTL_MS } from "./tokens";
 
-export type SignInFormState = { error: "invalid" | "limited"; email: string } | null;
+export type SignInFormState = {
+  error: "invalid" | "limited" | "limitedEmail";
+  email: string;
+} | null;
 
 /** Sign-in form: mails a link and shows the same "check your email" page for every valid address. */
 export async function requestSignInLink(
@@ -25,6 +28,7 @@ export async function requestSignInLink(
     { email, next: form.get("next"), ip: clientIpKey(await headers()) },
     {
       recordLoginRequest,
+      uncountLoginRequestForEmail,
       createLoginToken,
       sendLink: (to, link) =>
         sendMail({

@@ -69,7 +69,7 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_id_idx").on(t.userId)],
 );
 
-/** One row per sign-in link request, counted for the per-email and per-IP rate limits. */
+/** One row per sign-in link request, counted for the rate limits; `email` is empty when no link was mailed. */
 export const loginRequests = pgTable(
   "login_requests",
   {

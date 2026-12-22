@@ -112,7 +112,8 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
 - Own magic-link auth in `src/lib/auth/`, no auth library. Tokens are 32 random bytes (base64url); the database
   stores only their SHA-256 hash (`tokens.ts`). Sign-in links last 15 minutes and work once; sessions last 30 days.
 - Server-only: `login-tokens.ts` (`createLoginToken`, `consumeLoginToken`), `login-requests.ts`
-  (`recordLoginRequest`: 5 links per email, 30 per IP in 15 minutes), `session.ts` (`findOrCreateUser`,
+  (`recordLoginRequest`: in 15 minutes 5 links per email and IP together, 20 per email, 30 per IP;
+  `uncountLoginRequestForEmail` when the mail could not be sent), `session.ts` (`findOrCreateUser`,
   `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`).
 - Pure and unit-tested: `tokens.ts`, `rate-limit.ts`, `safe-next.ts` (`safeNextPath`, `signInPath`),
   `session-cookie.ts` (`httpOnly`, `sameSite=lax`, `path=/`, `secure` in production), `email.ts`.
@@ -126,8 +127,12 @@ currency)`), a cache of ECB days, only written and read by `src/lib/rates/querie
 - Pages that need a user call `requireUser(path)`; server actions call `getCurrentUser()` and fail if null.
 - Client IP for the per-IP limit comes from `clientIpKey` (`client-ip.ts`). Next.js passes a client-sent
   `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` (a proxy in front appends the real
-  address; the rightmost entry is used). Without it all requests share one key, i.e. the 30-per-IP limit
-  applies to the whole app: a deployment sets `TRUST_PROXY=1` behind its proxy.
+  address; the rightmost entry is used). Without it the key is null: no per-IP limit,
+  only the email limits. In production `requireProxySetting` (called from `src/instrumentation.ts`) stops the server
+  start unless `TRUST_PROXY` is `1`, `true`, `0` or `false`; `0` says openly that there is no proxy.
+- Nobody may be locked out at an email limit: every request counted for an email mailed a link that lives at least
+  as long as the window (`LOGIN_TOKEN_TTL_MS >= RATE_LIMIT_WINDOW_MS`), and the refusal (`errorLimitedEmail`)
+  points at the latest mail. Keep that true when changing the limits, the token lifetime or the sending.
 - `verifySignIn` ends the browser's current session before it starts the new one.
 - E2E: import `test`, `expect` from `e2e/auth.ts` (each test gets its own `X-Forwarded-For`; the e2e
   server runs with `TRUST_PROXY=1`), sign in with `signIn(page, uniqueEmail())`. A second user gets

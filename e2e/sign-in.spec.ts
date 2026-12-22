@@ -1,5 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { accountMenu, expect, requestLink, signIn, signOut, test, uniqueEmail } from "./auth";
+import type { Browser, Page } from "@playwright/test";
+import {
+  accountMenu,
+  expect,
+  randomIp,
+  requestLink,
+  signIn,
+  signOut,
+  test,
+  uniqueEmail,
+} from "./auth";
 import { latestLinkFor } from "./mail";
 
 test("signs in through the mailed link and returns to the next path", async ({ page }) => {
@@ -30,6 +40,59 @@ test("shows the same page for a known and an unknown address", async ({ page }) 
     await requestLink(page, email);
     await expect(page).toHaveURL("/sign-in/check-email");
   }
+});
+
+/** Requests 5 links for `email` from a client address of its own, then expects the sixth to be refused. */
+async function useUpLinks(browser: Browser, email: string): Promise<void> {
+  const context = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": randomIp() },
+  });
+  const page = await context.newPage();
+  for (let i = 0; i < 5; i++) {
+    await page.goto("/sign-in");
+    await submitEmail(page, email);
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+  }
+  await page.goto("/sign-in");
+  await expectEmailLimit(page, email);
+  await context.close();
+}
+
+async function submitEmail(page: Page, email: string): Promise<void> {
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send sign-in link" }).click();
+}
+
+async function expectEmailLimit(page: Page, email: string): Promise<void> {
+  await submitEmail(page, email);
+  await expect(page.getByLabel("Email")).toHaveAccessibleDescription(
+    "Too many sign-in links were requested for this email address. Use the link in the latest mail.",
+  );
+}
+
+test("someone else using up their links for my address does not stop my own request", async ({
+  page,
+  browser,
+}) => {
+  const email = uniqueEmail();
+  await useUpLinks(browser, email);
+
+  await signIn(page, email);
+});
+
+test("at the limit for an address from everywhere the latest mailed link still works", async ({
+  page,
+  browser,
+}) => {
+  const email = uniqueEmail();
+  await Promise.all([1, 2, 3, 4].map(() => useUpLinks(browser, email)));
+
+  await page.goto("/sign-in");
+  await expectEmailLimit(page, email);
+
+  await page.goto(await latestLinkFor(email));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(accountMenu(page)).toBeVisible();
 });
 
 test("points at the local mail catcher while mail goes to this machine", async ({ page }) => {
