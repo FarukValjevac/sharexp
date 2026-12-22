@@ -1,4 +1,4 @@
-// Seeds the local database. Nothing to seed in M0; it only proves the connection works.
+// Seeds the local database. There is no seed data yet; it only proves the connection works.
 // @next/env is CommonJS without detectable named exports, so ESM needs the default import.
 import nextEnv from "@next/env";
 import { loadAppEnv } from "../src/db/load-env";
