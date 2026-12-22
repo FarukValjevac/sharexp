@@ -70,6 +70,17 @@ This file has the rules and the detail per area. The commands, the folder map, t
   conversion in `rate_date`, `from_per_eur` and `to_per_eur` (for a home-currency expense: the same amount, rates `1`
   and `rate_date = spent_on`). `expense_shares` holds each participant's computed `amount_minor` plus the
   `input_value` entered for the mode, so edits show it again.
+- The database enforces two money rules, whoever writes (exception: `TRUNCATE expense_shares` skips the second):
+  - An expense and a payment have the currency of their group: foreign key (`group_id`, `currency`) to `groups`
+    (`schema.ts`). So a group's currency cannot change once it has either.
+  - The shares of an expense add up to its `amount_minor`, checked at commit (error `23514`, constraint
+    `expenses_share_sum`): write an expense and its shares in one transaction. Drizzle's schema cannot show triggers;
+    these are in `drizzle/0011_expense_share_sum.sql`: a deferred one on `expenses` adds up the shares, and those on
+    `expense_shares` touch the expense to queue it. Change them with a new migration
+    (`npx drizzle-kit generate --custom --name <name>`).
+  - `e2e/money-rules.spec.ts` covers both.
+- `npm run db:migrate` exits with 1 but hides the database's error. A migration that can fail on existing rows checks
+  them itself and raises a warning, which is shown, before the exception (see `0010` and `0011`).
 - `payments`: from and to user, which differ; amount in minor units, `currency`, `paid_on` date, optional `note` of at
   most 200 characters.
 - `expense_activity` and `payment_activity`: added/edited/deleted with a snapshot (description and amount; parties and

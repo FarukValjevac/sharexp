@@ -71,6 +71,20 @@
       "when": 1797973236442,
       "tag": "0009_invite_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797977774454,
+      "tag": "0010_group_currency",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797977775076,
+      "tag": "0011_expense_share_sum",
+      "breakpoints": true
     }
   ]
 }
