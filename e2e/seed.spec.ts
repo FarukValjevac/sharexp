@@ -67,7 +67,19 @@ test("the seed creates one example group, once, and only in a local development 
       expect(refused.code).toBe(1);
       expect(refused.output).toContain("Seed refused, nothing written");
     }
+    expect((await run("db:seed", { APP_URL: "localhost:3000" })).code).toBe(1);
     expect(await contents(sql)).toEqual(empty);
+
+    // A failure at the last insert takes everything before it back.
+    await sql`create function fail() returns trigger language plpgsql as
+      $$ begin raise exception 'stopped halfway'; end $$`;
+    await sql`create trigger fail before insert on payment_activity execute function fail()`;
+    const failed = await run("db:seed");
+    expect(failed.code).toBe(1);
+    expect(failed.output).toContain("stopped halfway");
+    expect(await contents(sql)).toEqual(empty);
+    await sql`drop trigger fail on payment_activity`;
+    await sql`drop function fail`;
 
     // Someone who signed in before as one of the example people keeps their account.
     const [ben] = await sql`insert into users (email) values ('ben@example.test') returning *`;

@@ -17,6 +17,8 @@ try {
     console.error(`Seed refused, nothing written: ${refusal}. It is for local development only.`);
     process.exitCode = 1;
   } else {
+    // Read before anything is written, because it throws when APP_URL is malformed.
+    const app = appUrl();
     const created = await seedExampleGroup(db);
     const catcher = localMailCatcherUrl();
     console.log(
@@ -25,7 +27,7 @@ try {
         : "Seed done: the example group was created before, nothing added or changed.",
     );
     console.log(
-      `To look at it, sign in at ${appUrl()}/sign-in as ${EXAMPLE_EMAILS[0]}. ` +
+      `To look at it, sign in at ${app}/sign-in as ${EXAMPLE_EMAILS[0]}. ` +
         `The link arrives in the local mail catcher${catcher ? `: ${catcher}` : " (SMTP_URL must point to it)."}`,
     );
   }

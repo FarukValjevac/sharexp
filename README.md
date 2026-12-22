@@ -81,8 +81,8 @@ npm run dev
 http://localhost:3000. The health check is http://localhost:3000/api/health. Mail the app sends (sign-in links)
 lands in Mailpit at http://localhost:8025 instead of a real inbox. Stop both with `npm run db:down`.
 
-For something to look at, run `npm run db:seed` once the database is up: it creates an example group and prints which
-address to sign in with.
+For something to look at, run `npm run db:seed` once the database is up and migrated (`npm run dev` does both): it
+creates an example group and prints which address to sign in with.
 
 Tests:
 
