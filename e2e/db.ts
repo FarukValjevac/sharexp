@@ -19,6 +19,16 @@ export async function expireInvite(link: string): Promise<void> {
   }
 }
 
+/** How many groups have this name, for groups that have no member left to open them. */
+export async function countGroups(name: string): Promise<number> {
+  const sql = postgres(databaseUrl(), { max: 1 });
+  try {
+    return (await sql`select 1 from groups where name = ${name}`).length;
+  } finally {
+    await sql.end();
+  }
+}
+
 /**
  * Runs `lock` in a transaction that stays open until `release`, so requests that need the locked
  * rows stop at a known point. `waiting` counts the requests stopped behind it, directly or behind
