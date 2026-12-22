@@ -23,7 +23,7 @@ Node 22 (`.nvmrc`) and a running Docker are required.
 | Fix formatting                               | `npm run format`                                            |
 | Database and mail catcher up / stop          | `npm run db:up` / `npm run db:down`                         |
 | Migration from `src/db/schema.ts`            | `npm run db:generate`                                       |
-| Apply migrations / seed                      | `npm run db:migrate` / `npm run db:seed`                    |
+| Apply migrations / create an example group   | `npm run db:migrate` / `npm run db:seed`                    |
 | End-to-end (Playwright, Chromium)            | `npm run db:up && npm run db:migrate && npm run test:e2e`   |
 | Production build                             | `npm run build`                                             |
 
