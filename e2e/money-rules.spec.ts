@@ -97,6 +97,10 @@ const wrongSum: Record<string, (tx: Query, ledger: Ledger) => Promise<unknown>> 
     tx`delete from expense_shares where expense_id = ${expenseId}`,
   "a changed amount": (tx, { expenseId }) =>
     tx`update expenses set amount_minor = 1001, original_amount_minor = 1001 where id = ${expenseId}`,
+  "a changed id after the shares are gone": async (tx, { expenseId }) => {
+    await tx`delete from expense_shares where expense_id = ${expenseId}`;
+    await tx`update expenses set id = ${randomUUID()} where id = ${expenseId}`;
+  },
   // The expense the share goes to stays right, the one it leaves does not.
   "a share moved away": async (tx, { groupId, expenseId, ann, ben }) => {
     const other = await insertExpense(tx, groupId, ann);
@@ -104,11 +108,14 @@ const wrongSum: Record<string, (tx: Query, ledger: Ledger) => Promise<unknown>> 
     await tx`update expense_shares set expense_id = ${other}
       where expense_id = ${expenseId} and user_id = ${ben}`;
   },
-  // The other way round.
+  // The other way round. The receiving expense is committed before, so only the move can queue its check.
   "a share moved in": async (tx, { groupId, expenseId, ann, ben, cem }) => {
-    const other = await insertExpense(tx, groupId, ann);
-    await insertShare(tx, other, ann, 1000);
-    await insertShare(tx, other, cem, 0);
+    const other = await sql.begin(async (earlier) => {
+      const id = await insertExpense(earlier, groupId, ann);
+      await insertShare(earlier, id, ann, 1000);
+      await insertShare(earlier, id, cem, 0);
+      return id;
+    });
     await tx`update expense_shares set amount_minor = 1000 where expense_id = ${expenseId} and user_id = ${ann}`;
     await tx`update expense_shares set expense_id = ${other}
       where expense_id = ${expenseId} and user_id = ${ben}`;

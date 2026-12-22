@@ -18,7 +18,7 @@ BEGIN
   RETURN NULL;
 END;
 $$;--> statement-breakpoint
-CREATE CONSTRAINT TRIGGER "expenses_share_sum" AFTER INSERT OR UPDATE OF "amount_minor" ON "expenses"
+CREATE CONSTRAINT TRIGGER "expenses_share_sum" AFTER INSERT OR UPDATE OF "id", "amount_minor" ON "expenses"
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "check_expense_share_sum"();--> statement-breakpoint
 -- A change to shares queues the check above once per statement and expense. A deferred trigger on expense_shares
 -- itself would add up all shares once per share.

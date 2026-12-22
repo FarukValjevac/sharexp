@@ -70,7 +70,7 @@ This file has the rules and the detail per area. The commands, the folder map, t
   conversion in `rate_date`, `from_per_eur` and `to_per_eur` (for a home-currency expense: the same amount, rates `1`
   and `rate_date = spent_on`). `expense_shares` holds each participant's computed `amount_minor` plus the
   `input_value` entered for the mode, so edits show it again.
-- The database enforces two money rules, whoever writes:
+- The database enforces two money rules, whoever writes (exception: `TRUNCATE expense_shares` skips the second):
   - An expense and a payment have the currency of their group: foreign key (`group_id`, `currency`) to `groups`
     (`schema.ts`). So a group's currency cannot change once it has either.
   - The shares of an expense add up to its `amount_minor`, checked at commit (error `23514`, constraint
