@@ -63,8 +63,12 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Query only through Drizzle (`db` from `@/db/client`, one pool per process); raw SQL only via the `sql` template
   tag, never by string concatenation. Queries that also run inside a caller's transaction take an optional executor
   (`DbExecutor`).
-- `scripts/seed.ts` inserts nothing yet and only checks the connection. Once it inserts data it must stay safe to run
-  twice.
+- `npm run db:seed` (`scripts/seed.ts`) creates one example group: `seedExampleGroup` in `src/db/example-group.ts`,
+  in one transaction. It only ever inserts, and nothing once the group exists: the group is found by its fixed id
+  (`EXAMPLE_GROUP_ID`), whatever was edited or deleted in it. It refuses `NODE_ENV=production` and a database host that
+  is not local (`seedRefusal`). Query modules are `server-only`, which the script cannot load, so it inserts through
+  Drizzle: a new column or activity entry in `insertGroup`, `insertExpense` or `insertPayment` belongs there too.
+  `e2e/seed.spec.ts` runs it on a database of its own.
 - `expenses`: `amount_minor` and `currency` always hold the amount in the group's home currency; `spent_on` date,
   `paid_by`, `split_mode`. The amount as entered is in `original_amount_minor` and `original_currency`, the
   conversion in `rate_date`, `from_per_eur` and `to_per_eur` (for a home-currency expense: the same amount, rates `1`
