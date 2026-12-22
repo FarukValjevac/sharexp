@@ -50,11 +50,12 @@
       "none": "No expenses yet.",
       "paidBy": "Paid by {name}",
       "edit": "Edit",
-      "editLabel": "Edit {description}",
+      "editLabel": "Edit {description}, {date}, {amount}",
       "delete": "Delete",
-      "deleteLabel": "Delete {description}",
+      "deleteLabel": "Delete {description}, {date}, {amount}",
       "rateOf": "rate of {date}",
-      "search": "Search expenses"
+      "search": "Search expenses",
+      "all": "Show all {count, number} expenses"
     },
     "payments": {
       "title": "Payments",
@@ -62,9 +63,9 @@
       "none": "No payments yet.",
       "entry": "{from} paid {to} {amount}",
       "edit": "Edit",
-      "editLabel": "Edit payment: {from} paid {to} {amount}",
+      "editLabel": "Edit payment: {from} paid {to} {amount}, {date}",
       "delete": "Delete",
-      "deleteLabel": "Delete payment: {from} paid {to} {amount}"
+      "deleteLabel": "Delete payment: {from} paid {to} {amount}, {date}"
     },
     "balances": {
       "title": "Balances",
@@ -143,6 +144,10 @@
     "results": "Results",
     "count": "{count, plural, =0 {No expenses match these filters.} one {# expense matches.} other {# expenses match.}}",
     "countAll": "{count, plural, =0 {No expenses yet.} one {# expense.} other {# expenses.}}",
+    "pages": "Expense pages",
+    "newest": "Newest",
+    "older": "Older",
+    "noOlder": "No older expenses.",
     "error": {
       "q": {
         "tooLong": "The search text can be at most 100 characters long, so it was ignored.",

@@ -62,14 +62,19 @@ export type ActivityPage = FeedPage<
 >;
 
 /** `created_at` in whole microseconds since the epoch, as a decimal string (exact). */
-function micros(createdAt: PgColumn): SQL<string> {
+export function micros(createdAt: PgColumn): SQL<string> {
   return sql<string>`(extract(epoch from ${createdAt}) * 1000000)::bigint::text`;
+}
+
+/** The time a cursor carries, as Postgres compares it with `created_at`. */
+export function cursorTime({ at }: FeedCursor): SQL {
+  return sql`(timestamptz 'epoch' + ${at}::bigint * interval '1 microsecond')`;
 }
 
 /** Rows that sort after the cursor in feed order: older, or as old with a smaller id. */
 function olderThan(createdAt: PgColumn, id: PgColumn, cursor: FeedCursor | null): SQL | undefined {
   if (!cursor) return undefined;
-  return sql`(${createdAt}, ${id}) < (timestamptz 'epoch' + ${cursor.at}::bigint * interval '1 microsecond', ${cursor.id}::uuid)`;
+  return sql`(${createdAt}, ${id}) < (${cursorTime(cursor)}, ${cursor.id}::uuid)`;
 }
 
 /**

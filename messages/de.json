@@ -50,11 +50,12 @@
       "none": "Noch keine Ausgaben.",
       "paidBy": "Bezahlt von {name}",
       "edit": "Bearbeiten",
-      "editLabel": "{description} bearbeiten",
+      "editLabel": "{description} bearbeiten, {date}, {amount}",
       "delete": "Löschen",
-      "deleteLabel": "{description} löschen",
+      "deleteLabel": "{description} löschen, {date}, {amount}",
       "rateOf": "Kurs vom {date}",
-      "search": "Ausgaben durchsuchen"
+      "search": "Ausgaben durchsuchen",
+      "all": "Alle {count, number} Ausgaben anzeigen"
     },
     "payments": {
       "title": "Zahlungen",
@@ -62,9 +63,9 @@
       "none": "Noch keine Zahlungen.",
       "entry": "{from} hat {to} {amount} gezahlt",
       "edit": "Bearbeiten",
-      "editLabel": "Zahlung bearbeiten: {from} hat {to} {amount} gezahlt",
+      "editLabel": "Zahlung bearbeiten: {from} hat {to} {amount} gezahlt, {date}",
       "delete": "Löschen",
-      "deleteLabel": "Zahlung löschen: {from} hat {to} {amount} gezahlt"
+      "deleteLabel": "Zahlung löschen: {from} hat {to} {amount} gezahlt, {date}"
     },
     "balances": {
       "title": "Salden",
@@ -143,6 +144,10 @@
     "results": "Ergebnisse",
     "count": "{count, plural, =0 {Keine Ausgabe passt zu diesen Filtern.} one {# Ausgabe passt.} other {# Ausgaben passen.}}",
     "countAll": "{count, plural, =0 {Noch keine Ausgaben.} one {# Ausgabe.} other {# Ausgaben.}}",
+    "pages": "Seiten der Ausgaben",
+    "newest": "Neueste",
+    "older": "Ältere",
+    "noOlder": "Keine älteren Ausgaben.",
     "error": {
       "q": {
         "tooLong": "Der Suchtext darf höchstens 100 Zeichen lang sein, daher wurde er nicht berücksichtigt.",

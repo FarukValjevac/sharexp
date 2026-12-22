@@ -26,6 +26,11 @@ export async function ExpenseList({
     <ul className="flex w-full flex-col divide-y-2">
       {expenses.map((expense) => {
         const payer = user(expense.payerEmail);
+        const entry = {
+          description: expense.description,
+          date: spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`)),
+          amount: formatMoney(expense.amountMinor, expense.currency, locale),
+        };
         return (
           <li
             key={expense.id}
@@ -40,7 +45,7 @@ export async function ExpenseList({
                 {t("expenses.paidBy", { name: payer })}
               </span>
               <span className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
-                <span>{spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}</span>
+                <span>{entry.date}</span>
                 {expense.original.rateDate !== expense.spentOn && (
                   <span>
                     {t("expenses.rateOf", {
@@ -51,9 +56,7 @@ export async function ExpenseList({
               </span>
             </div>
             <span className="flex flex-col items-end text-right tabular-nums">
-              <span className="font-extrabold whitespace-nowrap">
-                {formatMoney(expense.amountMinor, expense.currency, locale)}
-              </span>
+              <span className="font-extrabold whitespace-nowrap">{entry.amount}</span>
               {expense.original.currency !== expense.currency && (
                 <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap">
                   {` (${formatMoney(expense.original.amountMinor, expense.original.currency, locale, "code")})`}
@@ -64,7 +67,7 @@ export async function ExpenseList({
               <Button asChild variant="outline" size="sm">
                 <Link
                   href={`/groups/${groupId}/expenses/${expense.id}/edit`}
-                  aria-label={t("expenses.editLabel", { description: expense.description })}
+                  aria-label={t("expenses.editLabel", entry)}
                 >
                   {t("expenses.edit")}
                 </Link>
@@ -72,7 +75,7 @@ export async function ExpenseList({
               <Button asChild variant="outline" size="sm">
                 <Link
                   href={`/groups/${groupId}/expenses/${expense.id}/delete`}
-                  aria-label={t("expenses.deleteLabel", { description: expense.description })}
+                  aria-label={t("expenses.deleteLabel", entry)}
                 >
                   {t("expenses.delete")}
                 </Link>

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, exists, gte, ilike, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, lte, type SQL, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, type DbExecutor, type DbTransaction as Tx } from "@/db/client";
@@ -12,9 +12,11 @@ import {
   groupMembers,
   users,
 } from "@/db/schema";
+import { cursorTime, micros } from "@/lib/activity/queries";
 import type { GroupAccess } from "@/lib/groups/membership";
 import type { UserEmail } from "@/lib/users/display";
 import type { ConvertedExpense, ExpenseOriginal } from "./conversion";
+import { EXPENSE_PAGE_SIZE, type ExpenseCursor, type ExpensePage, expensePageOf } from "./cursor";
 import { containsPattern, type ExpenseFilters } from "./filters";
 import {
   assertStorableConversion,
@@ -63,14 +65,11 @@ const listColumns = {
   createdAt: expenses.createdAt,
 };
 
-/**
- * The group's expenses, newest first (by date, then by when they were recorded), with the payer's
- * email; only those matching every given filter (checked by `parseExpenseFilters`).
- */
-export async function listExpenses(
-  { group }: GroupAccess,
-  filters: ExpenseFilters = {},
-): Promise<ExpenseListItem[]> {
+// Newest first: by date, then by when they were recorded.
+const newestFirst = [desc(expenses.spentOn), desc(expenses.createdAt), desc(expenses.id)];
+
+/** The group's expenses that match every given filter (checked by `parseExpenseFilters`). */
+function matching({ group }: GroupAccess, filters: ExpenseFilters): SQL | undefined {
   const conditions = [eq(expenses.groupId, group.id)];
   if (filters.q) conditions.push(ilike(expenses.description, containsPattern(filters.q)));
   if (filters.payer) conditions.push(eq(expenses.paidBy, filters.payer));
@@ -92,12 +91,51 @@ export async function listExpenses(
   if (filters.from) conditions.push(gte(expenses.spentOn, filters.from));
   if (filters.to) conditions.push(lte(expenses.spentOn, filters.to));
   if (filters.currency) conditions.push(eq(expenses.originalCurrency, filters.currency));
+  return and(...conditions);
+}
+
+/** Every expense of the group, newest first, with the payer's email. For exports, not for pages. */
+export async function listExpenses(access: GroupAccess): Promise<ExpenseListItem[]> {
   return db
     .select(listColumns)
     .from(expenses)
     .innerJoin(users, eq(users.id, expenses.paidBy))
-    .where(and(...conditions))
-    .orderBy(desc(expenses.spentOn), desc(expenses.createdAt), desc(expenses.id));
+    .where(matching(access, {}))
+    .orderBy(...newestFirst);
+}
+
+/** One page of the group's matching expenses, newest first, starting after `before`. */
+export async function expensePage(
+  access: GroupAccess,
+  {
+    filters = {},
+    before = null,
+    limit = EXPENSE_PAGE_SIZE,
+  }: { filters?: ExpenseFilters; before?: ExpenseCursor | null; limit?: number } = {},
+): Promise<ExpensePage<ExpenseListItem>> {
+  const rows = await db
+    .select({ ...listColumns, at: micros(expenses.createdAt) })
+    .from(expenses)
+    .innerJoin(users, eq(users.id, expenses.paidBy))
+    .where(
+      and(
+        matching(access, filters),
+        before
+          ? sql`(${expenses.spentOn}, ${expenses.createdAt}, ${expenses.id}) < (${before.spentOn}::date, ${cursorTime(before)}, ${before.id}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(...newestFirst)
+    .limit(limit + 1);
+  return expensePageOf(rows, limit);
+}
+
+/** How many of the group's expenses match the filters. */
+export async function countExpenses(
+  access: GroupAccess,
+  filters: ExpenseFilters = {},
+): Promise<number> {
+  return db.$count(expenses, matching(access, filters));
 }
 
 /** Everyone who paid or shares an expense of the group, each once, with their email. */

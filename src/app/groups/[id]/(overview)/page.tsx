@@ -12,7 +12,7 @@ import { activityPage } from "@/lib/activity/queries";
 import { amountTone } from "@/lib/amount";
 import { currencyLabel } from "@/lib/currencies";
 import { groupBalances } from "@/lib/expenses/balance-queries";
-import { listExpenses } from "@/lib/expenses/queries";
+import { countExpenses, expensePage } from "@/lib/expenses/queries";
 import { revokeInviteLink } from "@/lib/groups/actions";
 import { getActiveInvite } from "@/lib/groups/invite-queries";
 import { canRevokeInvite, invitePath } from "@/lib/groups/invites";
@@ -39,6 +39,8 @@ import { BackLink, fieldClass, labelClass, PageHeading, SectionCard } from "../p
 
 /** Entries of the activity feed the group page shows; the rest are on the activity page. */
 const PREVIEW_LENGTH = 10;
+/** Expenses the group page shows; the rest are on the expense list. */
+const LATEST_EXPENSES = 20;
 
 // Whole class names, so Tailwind finds them. The words carry the meaning; colour only adds to it.
 const TONE_TEXT = {
@@ -68,16 +70,18 @@ export default async function GroupPage({ params, searchParams }: Props) {
   const notice = settleNotice((await searchParams).notice);
   const { group, user } = access;
   const members = await listMembers(access);
-  const [t, label, locale, invite, balances, expenses, payments, activity] = await Promise.all([
-    getTranslations("Group"),
-    getUserLabel(),
-    getLocale(),
-    getActiveInvite(access),
-    groupBalances(access, { members }),
-    listExpenses(access),
-    listPayments(access),
-    activityPage(access, { limit: PREVIEW_LENGTH }),
-  ]);
+  const [t, label, locale, invite, balances, expenses, expenseCount, payments, activity] =
+    await Promise.all([
+      getTranslations("Group"),
+      getUserLabel(),
+      getLocale(),
+      getActiveInvite(access),
+      groupBalances(access, { members }),
+      expensePage(access, { limit: LATEST_EXPENSES }),
+      countExpenses(access),
+      listPayments(access),
+      activityPage(access, { limit: PREVIEW_LENGTH }),
+    ]);
   const suggestions = settleSuggestions(balances);
   const person = ({ email, isMember }: SuggestionPerson) =>
     isMember || email === null ? label(email) : t("settle.former", { email });
@@ -135,7 +139,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
         </div>
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm font-semibold">
           <span>{t("summary.members", { count: members.length })}</span>
-          <span>{t("summary.expenses", { count: expenses.length })}</span>
+          <span>{t("summary.expenses", { count: expenseCount })}</span>
         </p>
       </div>
 
@@ -249,10 +253,19 @@ export default async function GroupPage({ params, searchParams }: Props) {
           </>
         }
       >
-        {expenses.length === 0 ? (
+        {expenses.items.length === 0 ? (
           <EmptyState icon={Receipt} title={t("expenses.none")} />
         ) : (
-          <ExpenseList groupId={group.id} expenses={expenses} />
+          <ExpenseList groupId={group.id} expenses={expenses.items} />
+        )}
+        {expenses.older && (
+          <div>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/groups/${group.id}/expenses`}>
+                {t("expenses.all", { count: expenseCount })}
+              </Link>
+            </Button>
+          </div>
         )}
       </SectionCard>
 
@@ -262,6 +275,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
         ) : (
           <ul className="flex w-full flex-col divide-y-2">
             {payments.map((payment) => {
+              const paidOn = spentOn.format(new Date(`${payment.paidOn}T00:00:00Z`));
               const entry = {
                 from: label(payment.fromEmail),
                 to: label(payment.toEmail),
@@ -275,9 +289,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
                   <UserAvatar userId={payment.fromUserId} label={entry.from} className="mt-0.5" />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="font-semibold break-words">{t("payments.entry", entry)}</span>
-                    <span className="text-muted-foreground text-sm">
-                      {spentOn.format(new Date(`${payment.paidOn}T00:00:00Z`))}
-                    </span>
+                    <span className="text-muted-foreground text-sm">{paidOn}</span>
                     {payment.note && (
                       <span className="text-muted-foreground text-sm break-words">
                         {payment.note}
@@ -288,7 +300,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
                     <Button asChild variant="outline" size="sm">
                       <Link
                         href={`/groups/${group.id}/payments/${payment.id}/edit`}
-                        aria-label={t("payments.editLabel", entry)}
+                        aria-label={t("payments.editLabel", { ...entry, date: paidOn })}
                       >
                         {t("payments.edit")}
                       </Link>
@@ -296,7 +308,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
                     <Button asChild variant="outline" size="sm">
                       <Link
                         href={`/groups/${group.id}/payments/${payment.id}/delete`}
-                        aria-label={t("payments.deleteLabel", entry)}
+                        aria-label={t("payments.deleteLabel", { ...entry, date: paidOn })}
                       >
                         {t("payments.delete")}
                       </Link>
