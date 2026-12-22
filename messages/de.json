@@ -48,7 +48,7 @@
       "title": "Ausgaben",
       "add": "Ausgabe hinzufügen",
       "none": "Noch keine Ausgaben.",
-      "paidBy": "Bezahlt von {email}",
+      "paidBy": "Bezahlt von {name}",
       "edit": "Bearbeiten",
       "editLabel": "{description} bearbeiten",
       "delete": "Löschen",
@@ -87,9 +87,9 @@
     "activity": {
       "title": "Aktivität",
       "none": "Noch ist nichts passiert.",
-      "entry": "{email} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}",
-      "payment": "{email} hat eine Zahlung {kind, select, added {erfasst} edited {bearbeitet} other {gelöscht}}: {from} hat {to} {amount} gezahlt",
-      "membership": "{kind, select, joined {{email} ist der Gruppe beigetreten} left {{email} hat die Gruppe verlassen} removed {{email} hat {subject} aus der Gruppe entfernt} other {{email} hat den Einladungslink widerrufen}}",
+      "entry": "{name} hat {description} ({amount}) {kind, select, added {hinzugefügt} edited {bearbeitet} other {gelöscht}}",
+      "payment": "{name} hat eine Zahlung {kind, select, added {erfasst} edited {bearbeitet} other {gelöscht}}: {from} hat {to} {amount} gezahlt",
+      "membership": "{kind, select, joined {{name} ist der Gruppe beigetreten} left {{name} hat die Gruppe verlassen} removed {{name} hat {subject} aus der Gruppe entfernt} other {{name} hat den Einladungslink widerrufen}}",
       "all": "Alle Aktivitäten"
     },
     "invite": {
@@ -104,7 +104,7 @@
     },
     "remove": {
       "action": "Entfernen",
-      "label": "{email} entfernen"
+      "label": "{name} entfernen"
     },
     "leave": {
       "title": "Gruppe verlassen",
@@ -176,7 +176,7 @@
   },
   "DeleteExpense": {
     "title": "{description} löschen?",
-    "body": "Die Ausgabe über {amount}, bezahlt von {email}, wird entfernt und zählt für niemanden mehr. Die Aktivitätsliste behält einen Vermerk.",
+    "body": "Die Ausgabe über {amount}, bezahlt von {name}, wird entfernt und zählt für niemanden mehr. Die Aktivitätsliste behält einen Vermerk.",
     "confirm": "Ausgabe löschen",
     "cancel": "Zurück zur Gruppe"
   },
@@ -201,7 +201,7 @@
       "percent": "Prozent",
       "exact": "Betrag ({currency})"
     },
-    "valueFor": "für {email}",
+    "valueFor": "für {name}",
     "cancel": "Abbrechen",
     "error": {
       "description": {
@@ -303,7 +303,7 @@
     }
   },
   "RemoveMember": {
-    "title": "{email} aus {group} entfernen?",
+    "title": "{name} aus {group} entfernen?",
     "body": "Die Person verliert sofort den Zugriff auf die Gruppe. Zurück kommt sie nur über einen aktuellen Einladungslink; widerrufe den Link, um das zu verhindern.",
     "confirm": "Mitglied entfernen",
     "cancel": "Zurück zur Gruppe"

@@ -37,7 +37,7 @@ async function load(
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { access, member } = await load(params);
   const [t, user] = await Promise.all([getTranslations("RemoveMember"), getUserLabel()]);
-  return { title: pageTitle(t("title", { email: user(member.email), group: access.group.name })) };
+  return { title: pageTitle(t("title", { name: user(member.email), group: access.group.name })) };
 }
 
 /** Confirm step before removing a member: a plain page with one button, so it works without JavaScript. */
@@ -48,7 +48,7 @@ export default async function RemoveMemberPage({ params }: Props) {
 
   return (
     <ConfirmPanel
-      title={t("title", { email: user(member.email), group: group.name })}
+      title={t("title", { name: user(member.email), group: group.name })}
       action={
         <form action={removeMember}>
           <input type="hidden" name="groupId" value={group.id} />

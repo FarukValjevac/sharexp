@@ -271,7 +271,7 @@ export function ExpenseForm({
                     <div key={mode} className={cn("hidden items-center gap-2", visible)}>
                       <label htmlFor={id} className="text-sm font-semibold">
                         {t(`value.${mode}`, { currency })}
-                        <span className="sr-only"> {t("valueFor", { email: member.label })}</span>
+                        <span className="sr-only"> {t("valueFor", { name: member.label })}</span>
                       </label>
                       <input
                         id={id}

@@ -48,7 +48,7 @@
       "title": "Expenses",
       "add": "Add expense",
       "none": "No expenses yet.",
-      "paidBy": "Paid by {email}",
+      "paidBy": "Paid by {name}",
       "edit": "Edit",
       "editLabel": "Edit {description}",
       "delete": "Delete",
@@ -87,9 +87,9 @@
     "activity": {
       "title": "Activity",
       "none": "Nothing has happened yet.",
-      "entry": "{email} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})",
-      "payment": "{email} {kind, select, added {recorded} edited {edited} other {deleted}} a payment: {from} paid {to} {amount}",
-      "membership": "{kind, select, joined {{email} joined the group} left {{email} left the group} removed {{email} removed {subject} from the group} other {{email} revoked the invite link}}",
+      "entry": "{name} {kind, select, added {added} edited {edited} other {deleted}} {description} ({amount})",
+      "payment": "{name} {kind, select, added {recorded} edited {edited} other {deleted}} a payment: {from} paid {to} {amount}",
+      "membership": "{kind, select, joined {{name} joined the group} left {{name} left the group} removed {{name} removed {subject} from the group} other {{name} revoked the invite link}}",
       "all": "All activity"
     },
     "invite": {
@@ -104,7 +104,7 @@
     },
     "remove": {
       "action": "Remove",
-      "label": "Remove {email}"
+      "label": "Remove {name}"
     },
     "leave": {
       "title": "Leave the group",
@@ -176,7 +176,7 @@
   },
   "DeleteExpense": {
     "title": "Delete {description}?",
-    "body": "The expense of {amount} paid by {email} is removed and no longer counts for anyone. The activity list keeps a note of it.",
+    "body": "The expense of {amount} paid by {name} is removed and no longer counts for anyone. The activity list keeps a note of it.",
     "confirm": "Delete expense",
     "cancel": "Back to the group"
   },
@@ -201,7 +201,7 @@
       "percent": "Percent",
       "exact": "Amount ({currency})"
     },
-    "valueFor": "for {email}",
+    "valueFor": "for {name}",
     "cancel": "Cancel",
     "error": {
       "description": {
@@ -303,7 +303,7 @@
     }
   },
   "RemoveMember": {
-    "title": "Remove {email} from {group}?",
+    "title": "Remove {name} from {group}?",
     "body": "They lose access to the group at once. They can only come back through a current invite link; revoke the link to stop that.",
     "confirm": "Remove member",
     "cancel": "Back to the group"

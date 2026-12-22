@@ -37,7 +37,7 @@ export async function ExpenseList({
                 {expense.description}
               </span>
               <span className="text-muted-foreground text-sm break-all">
-                {t("expenses.paidBy", { email: payer })}
+                {t("expenses.paidBy", { name: payer })}
               </span>
               <span className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
                 <span>{spentOn.format(new Date(`${expense.spentOn}T00:00:00Z`))}</span>
