@@ -48,8 +48,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   `setLocale`, `isInviteTokenShaped`.
 - Modules that touch the database, cookies or secrets start with `import "server-only"` (the `server-only`
   package), so a client component importing them fails the build. Keep the decisions they make in pure
-  files beside them (no `server-only`, no `@/db/client`) and unit-test those; see `src/lib/auth/`, or `health.ts`
-  beside `src/app/api/health/route.ts`.
+  files beside them (no `server-only`, no `@/db/client`) and unit-test those; see `src/lib/auth/`.
+- Keep the logic of every page and route handler in a plain file beside it, so Vitest can test it without Next; see
+  `health.ts` beside `src/app/api/health/route.ts`.
 - A download is linked with a plain `<a download>`, not `Link`. Its route answers 404 to signed-out visitors, because a
   download has no page to return to after sign-in.
 - Responses that must never be cached: `export const dynamic = "force-dynamic"` and `cache-control: no-store`.
@@ -99,8 +100,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Pages and server actions that need a user call `requireUser(path)`, which sends signed-out visitors to sign-in.
   `getCurrentUser()` returns null for them: for route handlers and pages that are open to everyone.
 - Client IP for the per-IP limit comes from `clientIpKey` (`client-ip.ts`). Next.js passes a client-sent
-  `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` (a proxy in front appends the real
-  address; the rightmost entry is used). Without it the key is null: no per-IP limit,
+  `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` or `true` (a proxy in front appends the
+  real address; the rightmost entry is used). Without it the key is null: no per-IP limit,
   only the email limits. In production `requireProxySetting` (called from `src/instrumentation.ts`) stops the server
   start unless `TRUST_PROXY` is `1`, `true`, `0` or `false`; `0` says openly that there is no proxy.
 - Nobody may be locked out at an email limit: every request counted for an email mailed a link that lives at least
@@ -122,7 +123,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
   decide, being the creator alone grants nothing. Queries that need a checked group take the
   `GroupAccess` value (`listMembers(access)` in `queries.ts`).
 - `groups.created_by` records the creator, who becomes the first member in the same transaction
-  (`insertGroup`, which takes `lockAccount` too and returns null for a deleted account). Members are shown by email; the creator is marked.
+  (`insertGroup`). It first locks the user's account with `lockAccount` (`src/lib/groups/lock.ts`), so the account
+  cannot be deleted meanwhile, and returns null when it already is. Members are shown by email; the creator is marked.
 - Names: trimmed, 1 to 80 characters (code points; a database check matches). Home currency: an ISO 4217
   code from `Intl.supportedValuesOf("currency")` (`src/lib/currencies.ts`, no hand-kept list), default
   EUR, shown as "EUR – Euro" in the active locale. `createGroup` validates with `parseNewGroup` (zod).
@@ -145,7 +147,7 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown, revoked or expired →
   not valid; signed out → sign in with `next=/invite/<token>`; member → group page; otherwise join).
   Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and the user's account
-  (`lockAccount`, `src/lib/groups/lock.ts`) and inserts the member with `on conflict do nothing`, so joining twice is
+  (`lockAccount`) and inserts the member with `on conflict do nothing`, so joining twice is
   harmless and a concurrent revoke wins. It adds nobody when the account has been deleted meanwhile.
 - `/invite/[token]` shows a POST "Join <group>" button (`acceptInvite`), so link previews never join anyone.
   `revokeInviteLink` goes through `requireMembership`, then the creator check. Pages showing a token set
@@ -438,8 +440,8 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
   balances, settle up, the feed, search filters and the expense and payment forms. A deleted account is never
   written "(former member)". The CSV export uses the English `CSV_DELETED_MEMBER`, like its header; the JSON
   export sets `deletedMember: true`.
-- A message placeholder that takes this label is `{name}`. `{email}` is only for a value that is always a real email,
-  like the "(former member)" texts.
+- The message placeholder for a user's label is `{name}`; `{from}`, `{to}` and `{subject}` take the label too and keep
+  their names. `{email}` is only for a value that is always a real email, like the "(former member)" texts.
 - `/account/delete` (`src/app/account/delete/page.tsx`) is the confirm page; `deleteMyAccount`
   (`src/lib/account/actions.ts`) runs `deleteAccount` (`delete-queries.ts`): one transaction under the lock of each
   group (`lockGroup`), refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in any
@@ -481,8 +483,9 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
   slow tests spread out.
 - Helpers: `e2e/auth.ts` (`signIn`, `signOut`, `accountMenu`, `openAccountMenu`), `e2e/groups.ts` (`createGroup`,
   `inviteLink`, `joinedMember`, `removeMember`, `addExpense`, `addPayment`), `e2e/mail.ts`, and `e2e/db.ts`, which
-  changes the database directly for what no page can do (`expireInvite`, `holdLock`). What a spec covers stands with
-  its area above; the group navigation is in `shell.spec.ts`.
+  works on the database directly for what no page can do. What a spec covers stands with its area above; the group
+  navigation is in `shell.spec.ts`, and requests that run while someone leaves or deletes their account are in
+  `leave-race.spec.ts`.
 - Locate by role and accessible name (`getByRole("button", { name: "Dark mode" })`), then by text; CSS selectors
   or test ids only when nothing else works. Use web-first `expect(...)` assertions, never fixed waits.
 - Wait for hydration before clicking client controls (the smoke spec waits for `aria-pressed`).
