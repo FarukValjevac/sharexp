@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, signIn, test, uniqueEmail } from "./auth";
-import { countGroups, holdLock } from "./db";
+import { countGroups, expireInvite, holdLock } from "./db";
 import {
   addExpense,
   addPayment,
@@ -41,6 +41,10 @@ const holdMembership = (email: string) =>
 /** Stops a request that inserts a row pointing at the user `email`, after its checks. */
 const holdUser = (email: string) =>
   holdLock((query) => query`select 1 from users where email = ${email} for update`);
+
+/** Stops a request that revokes or replaces the invite link of the group. */
+const holdInvite = (groupId: string) =>
+  holdLock((query) => query`select 1 from group_invites where group_id = ${groupId} for update`);
 
 /** Stops the deletion of the account `email` near its end, after it ended the memberships. */
 const holdSessions = (email: string) =>
@@ -356,4 +360,239 @@ test("creating a group while the own account is being deleted creates nothing", 
   await expect(deletion).toHaveURL("/");
   await expect.poll(() => countGroups(name)).toBe(0);
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fgroups%2Fnew$/);
+});
+
+/** Opens the invite page of `link` as a new user who has not joined yet. */
+async function invitedUser(
+  browser: Browser,
+  extraHTTPHeaders: Record<string, string> | undefined,
+  link: string,
+) {
+  const context = await browser.newContext({ extraHTTPHeaders });
+  const page = await context.newPage();
+  const email = uniqueEmail();
+  await signIn(page, email);
+  await page.goto(link);
+  return { context, page, email };
+}
+
+const membersOf = (page: Page) =>
+  page.getByRole("region", { name: "Members" }).getByRole("listitem");
+
+test("a member who sends the old link again while being removed stays out", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  await signIn(page, uniqueEmail());
+  const name = `Flat ${randomUUID().slice(0, 8)}`;
+  const id = await createGroup(page, name, "EUR");
+  const link = await inviteLink(page);
+  // Two tabs with the join button; the first one joins.
+  const member = await invitedUser(browser, extraHTTPHeaders, link);
+  const tab = await member.context.newPage();
+  await tab.goto(link);
+  await member.page.getByRole("button", { name: `Join ${name}` }).click();
+  await expect(member.page).toHaveURL(`/groups/${id}`);
+  await page.reload();
+  await page.getByRole("link", { name: `Remove ${member.email}` }).click();
+
+  const lock = await holdMembership(member.email);
+  try {
+    await page.getByRole("button", { name: "Remove member" }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await tab.getByRole("button", { name: `Join ${name}` }).click({ noWaitAfter: true });
+    await stoppedOrAt(lock, tab, `/groups/${id}`);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(
+    tab.getByRole("heading", { level: 1, name: "This invite link is not valid" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(`/groups/${id}`);
+  await expect(membersOf(page)).toHaveCount(1);
+  await member.context.close();
+});
+
+test("a removal waits for someone who is joining, and both go through", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, name, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+  const link = await inviteLink(page);
+  const joiner = await invitedUser(browser, extraHTTPHeaders, link);
+  await page.getByRole("link", { name: `Remove ${member.email}` }).click();
+
+  // Stops the join when it inserts the membership, with the invite locked.
+  const lock = await holdLock((query) => query`select 1 from groups where id = ${id} for update`);
+  try {
+    await joiner.page.getByRole("button", { name: `Join ${name}` }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await page.getByRole("button", { name: "Remove member" }).click({ noWaitAfter: true });
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(joiner.page).toHaveURL(`/groups/${id}`);
+  await expect(page).toHaveURL(`/groups/${id}`);
+  await expect(membersOf(page)).toHaveCount(2);
+  await expect(membersOf(page).filter({ hasText: joiner.email })).toHaveCount(1);
+  expect(await inviteLink(page)).not.toBe(link);
+  await joiner.context.close();
+  await member.context.close();
+});
+
+test("a removal also replaces a link that the member is just getting for an expired one", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+  await expireInvite(await inviteLink(page));
+
+  const lock = await holdInvite(id);
+  const reloaded = member.page.reload();
+  let removed: Promise<void>;
+  try {
+    await stopped(lock, 1);
+    removed = removeMember(page, member.email);
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+  await Promise.all([reloaded, removed]);
+
+  const seen = await inviteLink(member.page);
+  expect(await inviteLink(page)).not.toBe(seen);
+  await member.page.goto(seen);
+  await expect(
+    member.page.getByRole("heading", { level: 1, name: "This invite link is not valid" }),
+  ).toBeVisible();
+  await member.context.close();
+});
+
+test("a revocation also replaces a link that is just being made for an expired one", async ({
+  page,
+}) => {
+  await signIn(page, uniqueEmail());
+  const id = await createGroup(page, `Flat ${randomUUID().slice(0, 8)}`, "EUR");
+  const expired = await inviteLink(page);
+  await expireInvite(expired);
+  const tab = await page.context().newPage();
+
+  const lock = await holdInvite(id);
+  const loaded = tab.goto(`/groups/${id}`);
+  try {
+    await stopped(lock, 1);
+    await page.getByRole("button", { name: "Revoke link" }).click({ noWaitAfter: true });
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+  await loaded;
+  await expect(page.getByLabel("Invite link")).not.toHaveValue(expired);
+
+  const seen = await inviteLink(tab);
+  await page.reload();
+  expect(await inviteLink(page)).not.toBe(seen);
+});
+
+test("a member removed while their group page loads never gets the new link", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+  const token = randomBytes(32).toString("base64url");
+
+  // Stops the page after its membership check, when it reads the link; only a table lock stops a
+  // read. It stops other tests' requests for a moment too, so there can be more than one waiting.
+  const lock = await holdLock((query) => query`lock table group_invites in access exclusive mode`);
+  const loaded = member.page.goto(`/groups/${id}`);
+  try {
+    await expect.poll(lock.waiting).toBeGreaterThan(0);
+    // The writes of a removal, which could not run itself while the table is locked.
+    await lock.query`update group_invites set revoked_at = now() where group_id = ${id}`;
+    await lock.query`
+      insert into group_invites (group_id, token, expires_at)
+      values (${id}, ${token}, now() + interval '7 days')`;
+    await lock.query`
+      delete from group_members using users
+      where group_id = ${id} and user_id = users.id and email = ${member.email}`;
+  } finally {
+    await lock.release();
+  }
+  await loaded;
+
+  await expect(
+    member.page.getByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeVisible();
+  expect(await member.page.content()).not.toContain(token);
+  await page.reload();
+  expect(await inviteLink(page)).toContain(token);
+  await member.context.close();
+});
+
+test("joining, deleting the same account and a removal at once do not block each other", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  await signIn(page, uniqueEmail());
+  const groups: { id: string; name: string; link: string }[] = [];
+  for (let i = 0; i < 2; i++) {
+    const name = `Flat ${randomUUID().slice(0, 8)}`;
+    const id = await createGroup(page, name, "EUR");
+    groups.push({ id, name, link: await inviteLink(page) });
+  }
+  // A deletion locks the groups in id order: it holds the account and waits for the first group,
+  // while the removal has the second one.
+  const [first, second] = groups.toSorted((a, b) => (a.id < b.id ? -1 : 1)) as [
+    (typeof groups)[0],
+    (typeof groups)[0],
+  ];
+  const member = await invitedUser(browser, extraHTTPHeaders, second.link);
+  const deletion = await member.context.newPage();
+  for (const { id, name, link } of groups) {
+    await deletion.goto(link);
+    await deletion.getByRole("button", { name: `Join ${name}` }).click();
+    await expect(deletion).toHaveURL(`/groups/${id}`);
+  }
+  await deletion.goto("/account/delete");
+  await page.goto(`/groups/${second.id}`);
+  await page.getByRole("link", { name: `Remove ${member.email}` }).click();
+
+  const lock = await holdLock(
+    (query) => query`select pg_advisory_xact_lock(3, hashtext(${first.id}))`,
+  );
+  try {
+    await deletion.getByRole("button", { name: "Delete my account" }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await member.page
+      .getByRole("button", { name: `Join ${second.name}` })
+      .click({ noWaitAfter: true });
+    await stopped(lock, 2);
+    await page.getByRole("button", { name: "Remove member" }).click({ noWaitAfter: true });
+    // Through, or stopped as well when the join holds the invite.
+    await expect
+      .poll(
+        async () =>
+          new URL(page.url()).pathname === `/groups/${second.id}` || (await lock.waiting()) === 3,
+      )
+      .toBe(true);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(page).toHaveURL(`/groups/${second.id}`);
+  await expect(deletion).toHaveURL("/");
+  await expect(
+    member.page.getByRole("heading", { level: 1, name: "This invite link is not valid" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(membersOf(page)).toHaveCount(1);
+  await member.context.close();
 });

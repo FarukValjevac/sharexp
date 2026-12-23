@@ -103,7 +103,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Server-only: `login-tokens.ts` (`createLoginToken`, `consumeLoginToken`), `login-requests.ts`
   (`recordLoginRequest`: in 15 minutes 5 links per email and IP together, 20 per email, 30 per IP;
   `uncountLoginRequestForEmail` when the mail could not be sent), `session.ts` (`findOrCreateUser`,
-  `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`).
+  `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`,
+  `deleteUserSessions`).
 - Pure and unit-tested: `tokens.ts`, `rate-limit.ts`, `safe-next.ts` (`safeNextPath`, `signInPath`),
   `session-cookie.ts` (`httpOnly`, `sameSite=lax`, `path=/`, `secure` in production), `email.ts`.
 - A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
@@ -162,11 +163,14 @@ This file has the rules and the detail per area. The commands, the folder map, t
   when a member opens the group page: it sets `revoked_at` and inserts the next one in one transaction, without
   an `invite_revoked` entry. Expired and revoked rows are kept.
 - Rules (`docs/product.md`): any member sees and copies the link; only the creator revokes it
-  (`canRevokeInvite`), which makes a new one; a removed member may rejoin with the current link.
+  (`canRevokeInvite`), which makes a new one; removing a member does the same, leaving or deleting an account does not.
+- Every replacement of a link runs in `withGroupLock` (`replaceInvite` for a revocation or removal, and
+  `getActiveInvite`), so none misses a link that another request is creating. `getActiveInvite` returns the link only
+  to a current member, so someone removed while their page loads never sees the new one.
 - Pure and unit-tested in `src/lib/groups/invites.ts`: token shape, `decideInvite` (unknown, revoked or expired →
   not valid; signed out → sign in with `next=/invite/<token>`; member → group page; otherwise join).
-  Queries in `invite-queries.ts` (server only); `joinByInvite` locks the invite row and the user's account
-  (`lockAccount`) and inserts the member with `on conflict do nothing`, so joining twice is
+  Queries in `invite-queries.ts` (server only); `joinByInvite` locks the user's account (`lockAccount`), then the
+  invite row, and inserts the member with `on conflict do nothing`, so joining twice is
   harmless and a concurrent revoke wins. It adds nobody when the account has been deleted meanwhile.
 - `/invite/[token]` shows a POST "Join <group>" button (`acceptInvite`), so link previews never join anyone.
   `revokeInviteLink` goes through `requireMembership`, then the creator check. Pages showing a token set
@@ -186,8 +190,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
   owed or owing, blocks leaving: "settle up before leaving" in `docs/product.md`; the decision carries
   `balanceMinor`). Refused pages say why ("You owe X" / "You are owed X") and show no leave button; the action
   goes back to the confirm page, which says why. Everyone else may leave.
-- One lock per group: leaving, removing a member and every added, edited or deleted expense or payment run in
-  `withGroupLock(access, run)` (`membership.ts`). It opens the transaction, takes the group's advisory lock
+- One lock per group: leaving, removing a member, replacing the invite link and every added, edited or deleted
+  expense or payment run in `withGroupLock(access, run)` (`membership.ts`). It opens the transaction, takes the group's advisory lock
   (`lockGroup`, `lock.ts`: `pg_advisory_xact_lock(3, hashtext(groupId))`; the sign-in limit uses keys 1 and 2), reads
   the membership again (404 when it has ended) and calls `run(tx, access)`. So nobody leaves between the check of a
   write and its insert, and no balance changes between the leave check and the removal. Inside `run`, read everything
@@ -200,14 +204,17 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Removing a member with a balance stays allowed (product decision); their balance stays in the group's
   balances, marked as a former member, until settled.
 - `canRemoveMember(access, userId)`: only the creator, never themselves. `deleteMembership` never deletes the
-  creator's row and reports whether a row was deleted; `removeMember` answers 404 when the id is not a member.
+  creator's row and reports whether a row was deleted; `removeMember` answers 404 when the id is not a member. It calls
+  `replaceInvite` in the same transaction and before `deleteMembership`: `joinByInvite` locks the invite before it
+  inserts the membership, so the other order could deadlock. A refused removal rolls the new link back.
 - Removal ends access at once, because every page and action goes through `requireMembership`, which reads the
-  membership row. A removed member can rejoin only through the current invite link.
+  membership row. A removed member can rejoin only through the new invite link.
 - Membership history: `membership_activity` (`kind` `joined` | `left` | `removed` | `invite_revoked`, `actor_id`,
   `subject_id` set only for `removed`). Every membership change writes its row in the same transaction: `insertGroup`
   and `joinByInvite` (only when a row was inserted) write `joined`, `deleteMembership` writes `left` (actor is the
   member; `deleteAccount` writes it too) or `removed` (actor is the creator, subject the removed member),
-  `replaceInvite` writes `invite_revoked`. The rows are built by the pure helpers in `membership-activity.ts`. Rows
+  `replaceInvite` writes `invite_revoked` (a removal records both, at the same time, so their order in the feed is
+  not fixed). The rows are built by the pure helpers in `membership-activity.ts`. Rows
   before the table existed are one backfilled `joined` per member.
 - Confirm pages: `/groups/[id]/leave` and `/groups/[id]/members/[userId]/remove`.
 - E2E: a hand-made action request takes the fields of a rendered form (`new FormData(form)`) and posts them

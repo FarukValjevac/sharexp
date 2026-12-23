@@ -309,7 +309,7 @@
   },
   "RemoveMember": {
     "title": "{name} aus {group} entfernen?",
-    "body": "Die Person verliert sofort den Zugriff auf die Gruppe. Zurück kommt sie nur über einen aktuellen Einladungslink; widerrufe den Link, um das zu verhindern.",
+    "body": "Die Person verliert sofort den Zugriff auf die Gruppe. Auch der Einladungslink der Gruppe wird ersetzt: Der alte funktioniert nicht mehr, und wer noch nicht beigetreten ist, braucht den neuen.",
     "confirm": "Mitglied entfernen",
     "cancel": "Zurück zur Gruppe"
   },
@@ -450,7 +450,7 @@
     "retention": {
       "heading": "Wie lange wir es aufbewahren",
       "groups": "Gruppen, Ausgaben, Zahlungen und Aktivität bleiben, solange die App läuft; nichts löscht sie automatisch. Sie bleiben auch, wenn du eine Gruppe verlässt, weil die Salden der anderen Mitglieder von ihnen abhängen.",
-      "invites": "Ein Einladungslink funktioniert 7 Tage lang oder bis die Person, die die Gruppe angelegt hat, ihn widerruft. Danach kann niemand mehr damit beitreten, er bleibt aber bei der Gruppe gespeichert.",
+      "invites": "Ein Einladungslink funktioniert 7 Tage lang oder bis die Person, die die Gruppe angelegt hat, ihn widerruft oder ein Mitglied entfernt. Danach kann niemand mehr damit beitreten, er bleibt aber bei der Gruppe gespeichert.",
       "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Auf deiner Kontoseite kannst du alle deine Sitzungen auf einmal beenden. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
       "tokens": "Ein Anmeldelink funktioniert einmal und 15 Minuten lang. Er wird einen Tag nach Ablauf gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "requests": "Einträge im Anfrageprotokoll, samt IP-Adresse, werden nach 15 Minuten gelöscht, sobald jemand das nächste Mal einen Link anfordert.",

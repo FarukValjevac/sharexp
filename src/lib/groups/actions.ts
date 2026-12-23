@@ -46,8 +46,12 @@ export async function createGroup(
 /** "Revoke link" on the group page (creator only): the old link stops working and a new one replaces it. */
 export async function revokeInviteLink(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
-  if (!canRevokeInvite(access.role)) throw new Error("Only the group creator can revoke the link");
-  await replaceInvite(access);
+  await withGroupLock(access, async (tx, current) => {
+    if (!canRevokeInvite(current.role)) {
+      throw new Error("Only the group creator can revoke the link");
+    }
+    await replaceInvite(tx, current);
+  });
   redirect(`/groups/${access.group.id}`);
 }
 
@@ -67,18 +71,21 @@ export async function leaveGroup(form: FormData): Promise<void> {
 
 /**
  * "Remove" on the remove confirm page (creator only, never themselves): ends the member's access
- * to the group at once. An id that is not a member of the group answers 404.
+ * to the group at once and replaces the invite link they know. An id that is not a member of the
+ * group answers 404 and changes nothing.
  */
 export async function removeMember(form: FormData): Promise<void> {
   const access = await requireMembership(form.get("groupId"));
   const userId = userIdSchema.safeParse(form.get("userId"));
   if (!userId.success) notFound();
   const target = userId.data.toLowerCase();
-  const removed = await withGroupLock(access, async (tx, current) => {
+  await withGroupLock(access, async (tx, current) => {
     if (!canRemoveMember(current, target)) throw new Error("You cannot remove this member");
-    return deleteMembership(tx, current, target);
+    // The invite first, as `joinByInvite` locks it before the membership: the other way round, both
+    // could wait for each other. `notFound` throws, which rolls the new link back.
+    await replaceInvite(tx, current);
+    if (!(await deleteMembership(tx, current, target))) notFound();
   });
-  if (!removed) notFound();
   redirect(`/groups/${access.group.id}`);
 }
 

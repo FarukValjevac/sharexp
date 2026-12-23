@@ -90,8 +90,9 @@ Decided by the owner (2026-12-19):
 - **The group creator cannot leave:** the page says so; the group keeps its creator.
 - **Invite links:** any member sees the group's invite link and can copy and share it. Only the creator
   can revoke it; revoking makes a new link and the old one stops working. A link works for 7 days; after that it is
-  "not valid", and the next member who opens the group page gets a new one. A removed member can rejoin
-  with the current link (the creator revokes the link to prevent that).
+  "not valid", and the next member who opens the group page gets a new one. Removing a member
+  replaces the link too, so they can rejoin only if someone gives them the new one; people who have not joined yet
+  need it as well. Leaving a group or deleting an account keeps the link.
 - **Deleting an account with a balance:** refused while the balance in a group the user is a member of is not
   zero, as for leaving: the delete page lists those groups and amounts; settle up first. A balance in a group they
   are no longer a member of does not block it (decided 2026-12-23): it stays in the group under "Deleted member",
