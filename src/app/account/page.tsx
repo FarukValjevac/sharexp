@@ -1,4 +1,4 @@
-import { Download, Trash2 } from "lucide-react";
+import { Download, LogOut, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { signOutEverywhere } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: pageTitle((await getTranslations("Account"))("title")) };
 }
 
-/** The signed-in user's account: which address it is, taking the data along and deleting it. */
+/** The signed-in user's account: which address it is, taking the data along, signing out everywhere and deleting it. */
 export default async function AccountPage() {
   const user = await requireUser("/account");
   const t = await getTranslations("Account");
@@ -38,6 +39,18 @@ export default async function AccountPage() {
               {t("export.button")}
             </a>
           </Button>
+        </Section>
+        <Section
+          id="sign-out-everywhere"
+          icon={LogOut}
+          heading={t("signOutEverywhere.heading")}
+          body={t("signOutEverywhere.body")}
+        >
+          <form action={signOutEverywhere}>
+            <Button type="submit" variant="outline">
+              {t("signOutEverywhere.button")}
+            </Button>
+          </form>
         </Section>
         <Section
           id="delete"
