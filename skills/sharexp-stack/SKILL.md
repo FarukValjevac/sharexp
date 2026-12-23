@@ -103,7 +103,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - Server-only: `login-tokens.ts` (`createLoginToken`, `consumeLoginToken`), `login-requests.ts`
   (`recordLoginRequest`: in 15 minutes 5 links per email and IP together, 20 per email, 30 per IP;
   `uncountLoginRequestForEmail` when the mail could not be sent), `session.ts` (`findOrCreateUser`,
-  `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`).
+  `createSession`, `getCurrentUser`, `requireUser(nextPath)`, `deleteCurrentSession`,
+  `deleteUserSessions`).
 - Pure and unit-tested: `tokens.ts`, `rate-limit.ts`, `safe-next.ts` (`safeNextPath`, `signInPath`),
   `session-cookie.ts` (`httpOnly`, `sameSite=lax`, `path=/`, `secure` in production), `email.ts`.
 - A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
