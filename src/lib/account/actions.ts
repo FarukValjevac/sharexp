@@ -6,7 +6,8 @@ import { deleteAccount } from "./delete-queries";
 
 /**
  * The confirm button on /account/delete: deletes the signed-in user's account, signs them out and
- * goes home. While a balance is not zero nothing changes and the confirm page shows why.
+ * goes home. While a balance in a current group is not zero nothing changes and the confirm page
+ * shows why.
  */
 export async function deleteMyAccount(): Promise<void> {
   const user = await requireUser("/account/delete");

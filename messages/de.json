@@ -343,6 +343,11 @@
       "body": "Lade eine JSON-Datei mit deinem Konto, deinen aktuellen und früheren Gruppen, den Ausgaben, die du bezahlt hast oder mitträgst, den Zahlungen, die du geleistet oder erhalten hast, und der Aktivität, die du ausgelöst hast. Andere Personen erscheinen darin nur mit einer Benutzer-ID, nie mit E-Mail-Adresse.",
       "button": "Meine Daten exportieren"
     },
+    "signOutEverywhere": {
+      "heading": "Überall abmelden",
+      "body": "Meldet dich auf allen Geräten ab, auch auf diesem. Um sharexp wieder zu nutzen, melde dich mit einem neuen Link an.",
+      "button": "Überall abmelden"
+    },
     "delete": {
       "heading": "Mein Konto löschen",
       "body": "Entfernt deine E-Mail-Adresse, meldet dich überall ab und beendet deine Mitgliedschaften. Ausgaben und Zahlungen, an denen du beteiligt warst, bleiben und zeigen dich als „Gelöschtes Mitglied“.",
@@ -356,7 +361,8 @@
     "cancel": "Abbrechen",
     "refusedTitle": "Du kannst dein Konto noch nicht löschen",
     "refusedBody": "Gleiche zuerst aus: In diesen Gruppen ist dein Saldo nicht null.",
-    "refusedLine": "{group}: {direction, select, owe {du schuldest {amount}} other {du bekommst {amount}}}"
+    "formerBody": "In diesen Gruppen bist du kein Mitglied mehr, aber dein Saldo dort ist nicht null. Er bleibt in der Gruppe unter „Gelöschtes Mitglied“. Nach dem Löschen deines Kontos kannst du ihn in der App nicht mehr klären.",
+    "balanceLine": "{group}: {direction, select, owe {du schuldest {amount}} other {du bekommst {amount}}}"
   },
   "Users": {
     "deletedMember": "Gelöschtes Mitglied"
@@ -445,7 +451,7 @@
       "heading": "Wie lange wir es aufbewahren",
       "groups": "Gruppen, Ausgaben, Zahlungen und Aktivität bleiben, solange die App läuft; nichts löscht sie automatisch. Sie bleiben auch, wenn du eine Gruppe verlässt, weil die Salden der anderen Mitglieder von ihnen abhängen.",
       "invites": "Ein Einladungslink funktioniert 7 Tage lang oder bis die Person, die die Gruppe angelegt hat, ihn widerruft oder ein Mitglied entfernt. Danach kann niemand mehr damit beitreten, er bleibt aber bei der Gruppe gespeichert.",
-      "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
+      "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Auf deiner Kontoseite kannst du alle deine Sitzungen auf einmal beenden. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
       "tokens": "Ein Anmeldelink funktioniert einmal und 15 Minuten lang. Er wird einen Tag nach Ablauf gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "requests": "Einträge im Anfrageprotokoll, samt IP-Adresse, werden nach 15 Minuten gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "rates": "Zwischengespeicherte Wechselkurse bleiben, damit sich eine gespeicherte Umrechnung nie ändert."
@@ -457,7 +463,7 @@
     },
     "delete": {
       "heading": "Dein Konto löschen",
-      "how": "Öffne angemeldet deine Kontoseite unter /account und wähle „Mein Konto löschen“. Das Löschen wird abgelehnt, solange du in einer Gruppe, aktuell oder früher, Geld schuldest oder bekommst: Gleiche zuerst aus.",
+      "how": "Öffne angemeldet deine Kontoseite unter /account und wähle „Mein Konto löschen“. Das Löschen wird abgelehnt, solange du in einer Gruppe, in der du Mitglied bist, Geld schuldest oder bekommst: Gleiche zuerst aus. Ein Saldo in einer Gruppe, in der du kein Mitglied mehr bist, verhindert es nicht: Er bleibt dort unter „Gelöschtes Mitglied“, und du kannst ihn danach in der App nicht mehr klären.",
       "what": "Beim Löschen wirst du überall abgemeldet, deine Sitzungen, Anmeldelinks und Einträge im Anfrageprotokoll werden gelöscht, deine E-Mail-Adresse wird entfernt und deine Mitgliedschaften enden. Ausgaben, Zahlungen und Aktivität, an denen du beteiligt warst, bleiben, damit sich die Salden der anderen nicht ändern; dort steht dann „Gelöschtes Mitglied“. Wenn du eine Gruppe angelegt hast, wird das Mitglied, das ihr nach dir am frühesten beigetreten ist, ihr neuer Ersteller.",
       "final": "Das Löschen lässt sich nicht rückgängig machen. Wer sich danach mit derselben Adresse anmeldet, bekommt ein neues, leeres Konto."
     },

@@ -232,6 +232,72 @@ test("deleting an account does not block an expense that names the user while it
   await member.context.close();
 });
 
+test("a member removed while deleting their account leaves their balance in the group", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, email, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+  // Settled when they open the page; the balance comes before they confirm.
+  await member.page.goto("/account/delete");
+  await addExpense(page, { description: "Dinner", amount: "30.00" });
+  await page.getByRole("link", { name: `Remove ${member.email}` }).click();
+
+  const lock = await holdMembership(member.email);
+  try {
+    await page.getByRole("button", { name: "Remove member" }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await member.page
+      .getByRole("button", { name: "Delete my account" })
+      .click({ noWaitAfter: true });
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(member.page).toHaveURL("/");
+  await expect(page).toHaveURL(`/groups/${id}`);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Members" }).getByRole("listitem")).toHaveCount(1);
+  await expect(balanceOf(page, "Deleted member")).toContainText("owes €15.00");
+  await expect(balanceOf(page, email)).toContainText("is owed €15.00");
+  await member.context.close();
+});
+
+test("a removed member who rejoins with a balance while deleting their account keeps it", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, name, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
+  await addExpense(page, { description: "Dinner", amount: "30.00" });
+  await removeMember(page, member.email);
+  await page.reload();
+  await member.page.goto(await inviteLink(page));
+  const deletion = await member.context.newPage();
+  await deletion.goto("/account/delete");
+
+  // Stops the join when it adds the membership.
+  const lock = await holdLock((query) => query`select 1 from groups where id = ${id} for update`);
+  try {
+    await member.page.getByRole("button", { name: `Join ${name}` }).click({ noWaitAfter: true });
+    await stopped(lock, 1);
+    await deletion.getByRole("button", { name: "Delete my account" }).click({ noWaitAfter: true });
+    await stopped(lock, 2);
+  } finally {
+    await lock.release();
+  }
+
+  await expect(member.page).toHaveURL(`/groups/${id}`);
+  await expect(
+    deletion.getByRole("heading", { level: 1, name: "You cannot delete your account yet" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(balanceOf(page, member.email)).toContainText("owes €15.00");
+  await expect(balanceOf(page, member.email)).not.toContainText("former member");
+  await member.context.close();
+});
+
 test("joining a group while the own account is being deleted adds nobody", async ({
   page,
   browser,

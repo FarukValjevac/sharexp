@@ -59,6 +59,11 @@ export async function requireUser(nextPath?: string): Promise<CurrentUser> {
   return user;
 }
 
+/** Ends every session of the user, on all devices. The cookie of this browser stays. */
+export async function deleteUserSessions(userId: string): Promise<void> {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
 /** Ends the current session: deletes its row and clears the cookie. */
 export async function deleteCurrentSession(): Promise<void> {
   const jar = await cookies();

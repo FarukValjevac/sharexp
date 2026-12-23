@@ -343,6 +343,11 @@
       "body": "Download a JSON file with your account, your current and former groups, the expenses you paid or share, the payments you made or received and the activity you caused. Other people appear in it only by a user id, never by email.",
       "button": "Export my data"
     },
+    "signOutEverywhere": {
+      "heading": "Sign out everywhere",
+      "body": "Signs you out on all devices, including this one. To use sharexp again, sign in with a new link.",
+      "button": "Sign out everywhere"
+    },
     "delete": {
       "heading": "Delete my account",
       "body": "Removes your email address, signs you out everywhere and ends your memberships. Expenses and payments you were part of stay and show you as \"Deleted member\".",
@@ -356,7 +361,8 @@
     "cancel": "Cancel",
     "refusedTitle": "You cannot delete your account yet",
     "refusedBody": "Settle up first: your balance is not zero in these groups.",
-    "refusedLine": "{group}: {direction, select, owe {you owe {amount}} other {you are owed {amount}}}"
+    "formerBody": "You are no longer a member of these groups, but your balance there is not zero. It stays in the group under \"Deleted member\". After deleting your account you cannot follow it up in the app.",
+    "balanceLine": "{group}: {direction, select, owe {you owe {amount}} other {you are owed {amount}}}"
   },
   "Users": {
     "deletedMember": "Deleted member"
@@ -445,7 +451,7 @@
       "heading": "How long we keep it",
       "groups": "Groups, expenses, payments and activity are kept as long as the app runs; nothing deletes them automatically. They stay when you leave a group, because the other members' balances depend on them.",
       "invites": "An invite link works for 7 days, or until the group's creator revokes it or removes a member. After that nobody can join with it, but it stays stored with the group.",
-      "sessions": "A session lasts 30 days or until you sign out. Expired sessions are deleted when you sign in again.",
+      "sessions": "A session lasts 30 days or until you sign out. On your account page you can end all your sessions at once. Expired sessions are deleted when you sign in again.",
       "tokens": "A sign-in link works once and for 15 minutes. It is deleted a day after it expires, the next time anyone requests a link.",
       "requests": "Entries in the sign-in request log, including the IP address, are deleted after 15 minutes, the next time anyone requests a link.",
       "rates": "Cached exchange rates are kept, so a stored conversion never changes."
@@ -457,7 +463,7 @@
     },
     "delete": {
       "heading": "Delete your account",
-      "how": "Signed in, open your account page at /account and choose \"Delete my account\". Deletion is refused while you owe or are owed money in any group, current or former: settle up first.",
+      "how": "Signed in, open your account page at /account and choose \"Delete my account\". Deletion is refused while you owe or are owed money in a group you are a member of: settle up first. A balance in a group you are no longer a member of does not stop it: it stays in that group under \"Deleted member\", and you cannot follow it up in the app afterwards.",
       "what": "Deleting signs you out everywhere, deletes your sessions, sign-in links and sign-in request log entries, removes your email address and ends your memberships. Expenses, payments and activity you were part of stay, so the other members' balances do not change; you are shown there as \"Deleted member\". If you created a group, the member who joined it earliest after you becomes its creator.",
       "final": "Deletion cannot be undone. Signing in again with the same address creates a new, empty account."
     },

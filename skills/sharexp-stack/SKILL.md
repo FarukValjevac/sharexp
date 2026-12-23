@@ -109,7 +109,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
 - UI: `/sign-in` (form, keeps a safe `?next=`), `/sign-in/check-email`, `/sign-in/verify?token=` (confirm
   page with a POST "Sign in" button, so mail scanners that open the link do not use it up; errors at
-  `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`.
+  `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`,
+  `signOutEverywhere`.
   The request logic is pure in `sign-in-request.ts` (never looks up accounts, so known and unknown
   addresses get the same answer).
 - Pages and server actions that need a user call `requireUser(path)`, which sends signed-out visitors to sign-in.
@@ -123,6 +124,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   as long as the window (`LOGIN_TOKEN_TTL_MS >= RATE_LIMIT_WINDOW_MS`), and the refusal (`errorLimitedEmail`)
   points at the latest mail. Keep that true when changing the limits, the token lifetime or the sending.
 - `verifySignIn` ends the browser's current session before it starts the new one.
+- `signOut` ends only the current session. `signOutEverywhere`, the POST button on `/account`, ends all sessions of the
+  signed-in user (`deleteUserSessions`), clears the cookie and goes to `/sign-in`; without a valid session it changes
+  nothing. E2E: `e2e/sign-out-everywhere.spec.ts`.
 - E2E: import `test`, `expect` from `e2e/auth.ts` (each test sends its own `X-Forwarded-For`), sign in with
   `signIn(page, uniqueEmail())`. A second user gets `browser.newContext({ extraHTTPHeaders })` (the fixture value) and
   signs in there.
@@ -469,19 +473,20 @@ home currency, rate date`), then one row per expense and payment, oldest date fi
 - Show a user only through `displayUser(email, label)` (pure) or `getUserLabel()` (`display-server.ts`, the
   "Deleted member" / "Gelöschtes Mitglied" label from the `Users` messages): member lists, expenses, payments,
   balances, settle up, the feed, search filters and the expense and payment forms. A deleted account is never
-  written "(former member)". The CSV export uses the English `CSV_DELETED_MEMBER`, like its header; the JSON
-  export sets `deletedMember: true`.
+  written "(former member)" and gets no "former member" badge. The CSV export uses the English
+  `CSV_DELETED_MEMBER`, like its header; the JSON export sets `deletedMember: true`.
 - The message placeholder for a user's label is `{name}`; `{from}`, `{to}` and `{subject}` take the label too and keep
   their names. `{email}` is only for a value that is always a real email, like the "(former member)" texts.
 - `/account/delete` (`src/app/account/delete/page.tsx`) is the confirm page; `deleteMyAccount`
   (`src/lib/account/actions.ts`) runs `deleteAccount` (`delete-queries.ts`): one transaction under the lock of each
-  group (`lockGroup`), refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in any
-  current or former group (`accountGroupBalances`). It passes each created group to `nextCreator` (earliest joined
-  remaining member, ties by user id; none left: the group stays without members), ends the memberships (`left`
-  entries), deletes sessions, sign-in tokens and sign-in requests of the email, and clears the email. `getCurrentUser`
-  ignores rows without an email; signing in with the old address creates a new account.
-- E2E: `e2e/account-delete.spec.ts` (refusal with a balance, creator handover, "Deleted member" on the group
-  page, search filter, CSV and in German, unchanged balances, signing in again).
+  group (`lockGroup`), refused while `canDeleteAccount` (`delete.ts`, pure) finds a balance other than zero in a
+  group they are a member of (`accountGroupBalances`). One in a former group does not block: the page names it
+  (`openGroups`) and it stays in the group under "Deleted member". It passes each created group to
+  `nextCreator` (earliest joined remaining member, ties by user id; none left: the group stays without members), ends
+  the memberships (`left` entries), deletes sessions, sign-in tokens and sign-in requests of the email, and clears the
+  email. `getCurrentUser` ignores rows without an email; signing in with the old address creates a new account.
+- E2E: `e2e/account-delete.spec.ts` (refusal with a balance, a removed member's open balance, creator handover,
+  "Deleted member" on the group page, search filter, CSV and in German, unchanged balances, signing in again).
 
 ## i18n (EN/DE)
 

@@ -111,3 +111,7 @@ Ports and settings:
 
 Working on the code: the commands and conventions are in [AGENTS.md](AGENTS.md), the stack rules in
 [skills/sharexp-stack/SKILL.md](skills/sharexp-stack/SKILL.md) (`.claude/skills` links to `skills/`).
+
+## Licence
+
+[MIT](LICENSE)
