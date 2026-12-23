@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, type DbExecutor } from "@/db/client";
 import {
   groupMembers,
@@ -25,13 +25,21 @@ export async function accountGroupBalances(
   executor: DbExecutor = db,
 ): Promise<GroupBalance[]> {
   const rows = await executor
-    .selectDistinct({ groupId: groups.id, name: groups.name, currency: groups.currency })
+    .selectDistinct({
+      groupId: groups.id,
+      name: groups.name,
+      currency: groups.currency,
+      isMember: sql<boolean>`${groupMembers.userId} is not null`,
+    })
     .from(groups)
-    .leftJoin(groupMembers, eq(groupMembers.groupId, groups.id))
+    .leftJoin(
+      groupMembers,
+      and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, userId)),
+    )
     .leftJoin(membershipActivity, eq(membershipActivity.groupId, groups.id))
     .where(
       or(
-        eq(groupMembers.userId, userId),
+        isNotNull(groupMembers.userId),
         eq(membershipActivity.actorId, userId),
         eq(membershipActivity.subjectId, userId),
       ),
@@ -47,12 +55,13 @@ export async function accountGroupBalances(
 }
 
 /**
- * Deletes the account of `userId`, or refuses while a balance is not zero (`canDeleteAccount`).
- * In one transaction, under the lock of each group so no balance changes meanwhile:
+ * Deletes the account of `userId`, or refuses while a balance in a current group is not zero
+ * (`canDeleteAccount`). In one transaction, under the lock of each group so no balance changes and
+ * no one is removed meanwhile:
  * hands each group the user created to its earliest remaining member (`nextCreator`), ends the
  * user's memberships (recorded as leaving), deletes their sessions, sign-in links and sign-in
  * requests, and removes the email (`deleted_at` set). Expenses, shares, payments and activity
- * stay, so no one else's balance changes.
+ * stay, so no one's balance changes; one still open in a former group stays there.
  */
 export async function deleteAccount(userId: string): Promise<DeletionDecision> {
   return db.transaction(async (tx) => {
@@ -63,7 +72,7 @@ export async function deleteAccount(userId: string): Promise<DeletionDecision> {
       // Not "update": that would block a request holding a group's lock from inserting rows that
       // name this user, while this waits for that lock.
       .for("no key update");
-    if (!user?.email) return { allowed: true };
+    if (!user?.email) return { allowed: true, openGroups: [] };
 
     const groupIds = (await accountGroupBalances(userId, tx)).map((g) => g.groupId).sort();
     for (const groupId of groupIds) await lockGroup(tx, groupId);
@@ -103,6 +112,6 @@ export async function deleteAccount(userId: string): Promise<DeletionDecision> {
       .update(users)
       .set({ email: null, deletedAt: sql`now()` })
       .where(eq(users.id, userId));
-    return { allowed: true };
+    return decision;
   });
 }

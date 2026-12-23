@@ -361,7 +361,8 @@
     "cancel": "Abbrechen",
     "refusedTitle": "Du kannst dein Konto noch nicht löschen",
     "refusedBody": "Gleiche zuerst aus: In diesen Gruppen ist dein Saldo nicht null.",
-    "refusedLine": "{group}: {direction, select, owe {du schuldest {amount}} other {du bekommst {amount}}}"
+    "formerBody": "In diesen Gruppen bist du kein Mitglied mehr, aber dein Saldo dort ist nicht null. Er bleibt in der Gruppe unter „Gelöschtes Mitglied“. Nach dem Löschen deines Kontos kannst du ihn in der App nicht mehr klären.",
+    "balanceLine": "{group}: {direction, select, owe {du schuldest {amount}} other {du bekommst {amount}}}"
   },
   "Users": {
     "deletedMember": "Gelöschtes Mitglied"
@@ -462,7 +463,7 @@
     },
     "delete": {
       "heading": "Dein Konto löschen",
-      "how": "Öffne angemeldet deine Kontoseite unter /account und wähle „Mein Konto löschen“. Das Löschen wird abgelehnt, solange du in einer Gruppe, aktuell oder früher, Geld schuldest oder bekommst: Gleiche zuerst aus.",
+      "how": "Öffne angemeldet deine Kontoseite unter /account und wähle „Mein Konto löschen“. Das Löschen wird abgelehnt, solange du in einer Gruppe, in der du Mitglied bist, Geld schuldest oder bekommst: Gleiche zuerst aus. Ein Saldo in einer Gruppe, in der du kein Mitglied mehr bist, verhindert es nicht: Er bleibt dort unter „Gelöschtes Mitglied“, und du kannst ihn danach in der App nicht mehr klären.",
       "what": "Beim Löschen wirst du überall abgemeldet, deine Sitzungen, Anmeldelinks und Einträge im Anfrageprotokoll werden gelöscht, deine E-Mail-Adresse wird entfernt und deine Mitgliedschaften enden. Ausgaben, Zahlungen und Aktivität, an denen du beteiligt warst, bleiben, damit sich die Salden der anderen nicht ändern; dort steht dann „Gelöschtes Mitglied“. Wenn du eine Gruppe angelegt hast, wird das Mitglied, das ihr nach dir am frühesten beigetreten ist, ihr neuer Ersteller.",
       "final": "Das Löschen lässt sich nicht rückgängig machen. Wer sich danach mit derselben Adresse anmeldet, bekommt ein neues, leeres Konto."
     },

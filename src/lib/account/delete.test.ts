@@ -1,23 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { canDeleteAccount, nextCreator } from "./delete";
 
-const group = (groupId: string, balanceMinor: number) => ({
+const group = (groupId: string, balanceMinor: number, isMember = true) => ({
   groupId,
   name: `Group ${groupId}`,
   currency: "EUR",
   balanceMinor,
+  isMember,
 });
 
 describe("canDeleteAccount", () => {
   it("allows deletion with no groups or a zero balance everywhere", () => {
-    expect(canDeleteAccount([])).toEqual({ allowed: true });
-    expect(canDeleteAccount([group("a", 0), group("b", 0)])).toEqual({ allowed: true });
+    expect(canDeleteAccount([])).toEqual({ allowed: true, openGroups: [] });
+    expect(canDeleteAccount([group("a", 0), group("b", 0, false)])).toEqual({
+      allowed: true,
+      openGroups: [],
+    });
   });
 
-  it("refuses with every group where the balance is not zero, owed or owing", () => {
+  it("refuses with every current group where the balance is not zero, owed or owing", () => {
     expect(canDeleteAccount([group("a", 0), group("b", -1), group("c", 2500)])).toEqual({
       allowed: false,
       groups: [group("b", -1), group("c", 2500)],
+    });
+  });
+
+  it("allows deletion with a balance in former groups and names them, owed or owing", () => {
+    expect(
+      canDeleteAccount([
+        group("a", 0),
+        group("b", -1, false),
+        group("c", 0, false),
+        group("d", 2500, false),
+      ]),
+    ).toEqual({ allowed: true, openGroups: [group("b", -1, false), group("d", 2500, false)] });
+  });
+
+  it("names only the current groups when both a current and a former group have a balance", () => {
+    expect(canDeleteAccount([group("a", -1, false), group("b", 500)])).toEqual({
+      allowed: false,
+      groups: [group("b", 500)],
     });
   });
 });
