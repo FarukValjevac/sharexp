@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, signIn, test, uniqueEmail } from "./auth";
-import { createGroup, inviteLink, joinedMember } from "./groups";
+import { createGroup, inviteLink, joinedMember, removeMember } from "./groups";
 
 const members = (page: Page) => page.getByRole("region", { name: "Members" }).getByRole("listitem");
 const notFoundHeading = (page: Page) =>
@@ -148,12 +148,14 @@ test("members other than the creator cannot remove anyone or revoke the link", a
   await page.goto(`/groups/${id}`);
   await expect(members(page)).toHaveCount(3);
   await expect(members(page).filter({ hasText: otherEmail })).toHaveCount(1);
+  expect(await inviteLink(page)).toBe(link);
 
   // The same request from the creator does remove, so the request above did reach the action.
   expect((await remove(page)).status()).toBe(303);
   await page.reload();
   await expect(members(page)).toHaveCount(2);
   await expect(members(page).filter({ hasText: otherEmail })).toHaveCount(0);
+  const newLink = await inviteLink(page);
 
   // A hand-made revoke request: the fields of the creator's form, posted with the member's cookies.
   const revokeFields = await formFields("Revoke link");
@@ -161,11 +163,75 @@ test("members other than the creator cannot remove anyone or revoke the link", a
 
   expect((await revoke(member.page)).status()).toBeGreaterThanOrEqual(400);
   await page.reload();
-  expect(await inviteLink(page)).toBe(link);
+  expect(await inviteLink(page)).toBe(newLink);
 
   // The same request from the creator does revoke, so the request above did reach the action.
   expect((await revoke(page)).status()).toBe(303);
   await page.reload();
-  expect(await inviteLink(page)).not.toBe(link);
+  expect(await inviteLink(page)).not.toBe(newLink);
   await member.context.close();
+});
+
+test("a removed member cannot rejoin with the old link, only with the new one", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, name, link } = await newGroup(page);
+  const member = await joinedMember(browser, extraHTTPHeaders, link, name);
+  const invalid = member.page.getByRole("heading", {
+    level: 1,
+    name: "This invite link is not valid",
+  });
+  await page.reload();
+  const removeHref = await page
+    .getByRole("link", { name: `Remove ${member.email}` })
+    .getAttribute("href");
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(removeHref!);
+  await expect(
+    secondTab.getByText("people who have not joined yet need the new one"),
+  ).toBeVisible();
+
+  await removeMember(page, member.email);
+  const newLink = await inviteLink(page);
+  expect(newLink).not.toBe(link);
+
+  // Sent again from the second tab, the removal finds no member and leaves the new link alone.
+  await secondTab.getByRole("button", { name: "Remove member" }).click();
+  await expect(notFoundHeading(secondTab)).toBeVisible();
+  await page.reload();
+  expect(await inviteLink(page)).toBe(newLink);
+
+  await member.page.goto(link);
+  await expect(invalid).toBeVisible();
+  await member.page.goto(newLink);
+  await member.page.getByRole("button", { name: `Join ${name}` }).click();
+  await expect(member.page).toHaveURL(`/groups/${id}`);
+  await page.reload();
+  await expect(members(page)).toHaveCount(2);
+  await member.context.close();
+});
+
+test("leaving a group and deleting an account keep the invite link", async ({
+  page,
+  browser,
+  extraHTTPHeaders,
+}) => {
+  const { id, name, link } = await newGroup(page);
+  const leaver = await joinedMember(browser, extraHTTPHeaders, link, name);
+  const deleter = await joinedMember(browser, extraHTTPHeaders, link, name);
+
+  await leaver.page.goto(`/groups/${id}/leave`);
+  await leaver.page.getByRole("button", { name: "Leave group" }).click();
+  await expect(leaver.page).toHaveURL("/");
+  await deleter.page.goto("/account/delete");
+  await deleter.page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(deleter.page).toHaveURL("/");
+
+  await page.reload();
+  await expect(members(page)).toHaveCount(1);
+  expect(await inviteLink(page)).toBe(link);
+  await leaver.context.close();
+  await deleter.context.close();
 });

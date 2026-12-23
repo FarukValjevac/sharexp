@@ -309,7 +309,7 @@
   },
   "RemoveMember": {
     "title": "Remove {name} from {group}?",
-    "body": "They lose access to the group at once. They can only come back through a current invite link; revoke the link to stop that.",
+    "body": "They lose access to the group at once. The group's invite link is replaced too: the old one stops working, and people who have not joined yet need the new one.",
     "confirm": "Remove member",
     "cancel": "Back to the group"
   },
@@ -444,7 +444,7 @@
     "retention": {
       "heading": "How long we keep it",
       "groups": "Groups, expenses, payments and activity are kept as long as the app runs; nothing deletes them automatically. They stay when you leave a group, because the other members' balances depend on them.",
-      "invites": "An invite link works for 7 days, or until the group's creator revokes it. After that nobody can join with it, but it stays stored with the group.",
+      "invites": "An invite link works for 7 days, or until the group's creator revokes it or removes a member. After that nobody can join with it, but it stays stored with the group.",
       "sessions": "A session lasts 30 days or until you sign out. Expired sessions are deleted when you sign in again.",
       "tokens": "A sign-in link works once and for 15 minutes. It is deleted a day after it expires, the next time anyone requests a link.",
       "requests": "Entries in the sign-in request log, including the IP address, are deleted after 15 minutes, the next time anyone requests a link.",

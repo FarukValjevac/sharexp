@@ -1,25 +1,31 @@
 import "server-only";
 
 import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type DbExecutor, type DbTransaction } from "@/db/client";
 import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
 import { expiresAt } from "@/lib/auth/tokens";
 import { generateInviteToken, INVITE_TTL_MS, type InviteLookup } from "./invites";
 import { lockAccount } from "./lock";
-import type { GroupAccess } from "./membership";
+import { type GroupAccess, withGroupLock } from "./membership";
 import { inviteRevokedEntry, joinedEntry } from "./membership-activity";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 type ActiveInvite = { token: string; expiresAt: Date };
 
-async function activeInvite(groupId: string): Promise<ActiveInvite | undefined> {
-  const [row] = await db
+/** Only for a current member: someone removed meanwhile never sees the link that replaced theirs. */
+async function activeInvite(
+  { group, user }: GroupAccess,
+  executor: DbExecutor = db,
+): Promise<ActiveInvite | undefined> {
+  const [row] = await executor
     .select({ token: groupInvites.token, expiresAt: groupInvites.expiresAt })
     .from(groupInvites)
+    .innerJoin(
+      groupMembers,
+      and(eq(groupMembers.groupId, groupInvites.groupId), eq(groupMembers.userId, user.id)),
+    )
     .where(
       and(
-        eq(groupInvites.groupId, groupId),
+        eq(groupInvites.groupId, group.id),
         isNull(groupInvites.revokedAt),
         gt(groupInvites.expiresAt, new Date()),
       ),
@@ -29,7 +35,7 @@ async function activeInvite(groupId: string): Promise<ActiveInvite | undefined> 
 }
 
 /** Adds an invite for the group unless it has an unrevoked one (the unique index keeps it to one). */
-export async function ensureInvite(tx: Tx | typeof db, groupId: string): Promise<void> {
+export async function ensureInvite(tx: DbExecutor, groupId: string): Promise<void> {
   await tx
     .insert(groupInvites)
     .values({
@@ -42,48 +48,50 @@ export async function ensureInvite(tx: Tx | typeof db, groupId: string): Promise
 
 /**
  * The group's active invite link; creates one when the group has none or its link has expired.
- * Replacing an expired link is not a revocation by anyone, so it records no activity. Of two requests
- * at once, the second waits for the first one's row lock and then finds its new link.
+ * Replacing an expired link is not a revocation by anyone, so it records no activity. Runs under the
+ * group's lock, so of two requests at once the second finds the first one's new link.
  */
-export async function getActiveInvite({ group }: GroupAccess): Promise<ActiveInvite> {
-  const existing = await activeInvite(group.id);
+export async function getActiveInvite(access: GroupAccess): Promise<ActiveInvite> {
+  const existing = await activeInvite(access);
   if (existing) return existing;
-  await db.transaction(async (tx) => {
+  return withGroupLock(access, async (tx, current) => {
     await tx
       .update(groupInvites)
       .set({ revokedAt: sql`now()` })
       .where(
         and(
-          eq(groupInvites.groupId, group.id),
+          eq(groupInvites.groupId, current.group.id),
           isNull(groupInvites.revokedAt),
           lte(groupInvites.expiresAt, new Date()),
         ),
       );
-    await ensureInvite(tx, group.id);
+    await ensureInvite(tx, current.group.id);
+    const invite = await activeInvite(current, tx);
+    if (!invite) throw new Error("Could not create invite");
+    return invite;
   });
-  const invite = await activeInvite(group.id);
-  if (!invite) throw new Error("Could not create invite");
-  return invite;
 }
 
 /**
  * Revokes the group's active invite link, creates a new one and records the revocation by the
- * signed-in user, all in one transaction. Callers check the creator first.
+ * signed-in user. Runs in the caller's `withGroupLock`, after its check for the creator: without the
+ * lock it would miss a link that another request is creating.
  */
-export async function replaceInvite({ group, user }: GroupAccess): Promise<void> {
-  await db.transaction(async (tx) => {
-    const revoked = await tx
-      .update(groupInvites)
-      .set({ revokedAt: sql`now()` })
-      .where(and(eq(groupInvites.groupId, group.id), isNull(groupInvites.revokedAt)))
-      .returning({ id: groupInvites.id });
-    if (revoked.length > 0) {
-      await tx
-        .insert(membershipActivity)
-        .values({ groupId: group.id, ...inviteRevokedEntry(user.id) });
-    }
-    await ensureInvite(tx, group.id);
-  });
+export async function replaceInvite(
+  tx: DbTransaction,
+  { group, user }: GroupAccess,
+): Promise<void> {
+  const revoked = await tx
+    .update(groupInvites)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(groupInvites.groupId, group.id), isNull(groupInvites.revokedAt)))
+    .returning({ id: groupInvites.id });
+  if (revoked.length > 0) {
+    await tx
+      .insert(membershipActivity)
+      .values({ groupId: group.id, ...inviteRevokedEntry(user.id) });
+  }
+  await ensureInvite(tx, group.id);
 }
 
 /** The invite for a token-shaped value, and whether `userId` is already in its group. */
@@ -118,10 +126,12 @@ export async function findInvite(token: string, userId: string | null): Promise<
  * does nothing when they are a member already.
  * Returns the group id, or null when the link is unknown, revoked or expired, or the account has
  * been deleted meanwhile. The invite row is locked so a revoke running at the same time either
- * happens first (and the join fails) or waits; `lockAccount` does the same for the account.
+ * happens first (and the join fails) or waits; `lockAccount` does the same for the account. The account
+ * comes first: waiting for its deletion with the invite locked could block a revoke the deletion waits for.
  */
 export async function joinByInvite(token: string, userId: string): Promise<string | null> {
   return db.transaction(async (tx) => {
+    if (!(await lockAccount(tx, userId))) return null;
     const [invite] = await tx
       .select({ groupId: groupInvites.groupId })
       .from(groupInvites)
@@ -135,7 +145,6 @@ export async function joinByInvite(token: string, userId: string): Promise<strin
       .limit(1)
       .for("share");
     if (!invite) return null;
-    if (!(await lockAccount(tx, userId))) return null;
     const joined = await tx
       .insert(groupMembers)
       .values({ groupId: invite.groupId, userId })

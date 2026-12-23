@@ -39,18 +39,22 @@ test("the feed shows joins, leaves, removals, revoked invites, expenses and paym
   await carol.page.getByRole("button", { name: "Leave group" }).click();
   await expect(carol.page).toHaveURL("/");
 
-  // Alice removes Dave, revokes the link, adds an expense and records a payment.
+  // Alice removes Dave, which revokes the link too, revokes it again, adds an expense and records a payment.
   await page.reload();
   await removeMember(page, dave.email);
   await revokeInvite(page);
   await addExpense(page, { description: "Dinner", amount: "30.00" });
   await addPayment(page, { to: bob.email, amount: "5.00" });
 
+  const removed = `${alice} removed ${dave.email} from the group`;
+  const removalEntry = new RegExp(`${removed}|${alice} revoked the invite link`);
   const expected = [
     `${alice} recorded a payment: ${alice} paid ${bob.email} €5.00`,
     `${alice} added Dinner (€30.00)`,
     `${alice} revoked the invite link`,
-    `${alice} removed ${dave.email} from the group`,
+    // One step, so both have the same time and either can come first.
+    removalEntry,
+    removalEntry,
     `${carol.email} left the group`,
     `${dave.email} joined the group`,
     `${carol.email} joined the group`,
@@ -60,6 +64,7 @@ test("the feed shows joins, leaves, removals, revoked invites, expenses and paym
 
   // The group page previews the latest entries and links to the full feed.
   await expect(entries(page, "Activity")).toHaveCount(expected.length);
+  await expect(entries(page, "Activity").filter({ hasText: removed })).toHaveCount(1);
   for (const [index, text] of expected.entries()) {
     await expect(entries(page, "Activity").nth(index)).toContainText(text);
   }
