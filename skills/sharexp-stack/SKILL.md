@@ -109,7 +109,8 @@ This file has the rules and the detail per area. The commands, the folder map, t
 - A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
 - UI: `/sign-in` (form, keeps a safe `?next=`), `/sign-in/check-email`, `/sign-in/verify?token=` (confirm
   page with a POST "Sign in" button, so mail scanners that open the link do not use it up; errors at
-  `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`.
+  `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`,
+  `signOutEverywhere`.
   The request logic is pure in `sign-in-request.ts` (never looks up accounts, so known and unknown
   addresses get the same answer).
 - Pages and server actions that need a user call `requireUser(path)`, which sends signed-out visitors to sign-in.
@@ -123,6 +124,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   as long as the window (`LOGIN_TOKEN_TTL_MS >= RATE_LIMIT_WINDOW_MS`), and the refusal (`errorLimitedEmail`)
   points at the latest mail. Keep that true when changing the limits, the token lifetime or the sending.
 - `verifySignIn` ends the browser's current session before it starts the new one.
+- `signOut` ends only the current session. `signOutEverywhere`, the POST button on `/account`, ends all sessions of the
+  signed-in user (`deleteUserSessions`), clears the cookie and goes to `/sign-in`; without a valid session it changes
+  nothing. E2E: `e2e/sign-out-everywhere.spec.ts`.
 - E2E: import `test`, `expect` from `e2e/auth.ts` (each test sends its own `X-Forwarded-For`), sign in with
   `signIn(page, uniqueEmail())`. A second user gets `browser.newContext({ extraHTTPHeaders })` (the fixture value) and
   signs in there.

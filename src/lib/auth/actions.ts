@@ -8,7 +8,13 @@ import { appUrl } from "@/lib/mail-config";
 import { clientIpKey } from "./client-ip";
 import { recordLoginRequest, uncountLoginRequestForEmail } from "./login-requests";
 import { consumeLoginToken, createLoginToken } from "./login-tokens";
-import { createSession, deleteCurrentSession, findOrCreateUser } from "./session";
+import {
+  createSession,
+  deleteCurrentSession,
+  deleteUserSessions,
+  findOrCreateUser,
+  requireUser,
+} from "./session";
 import { requestSignIn } from "./sign-in-request";
 import { LOGIN_TOKEN_TTL_MS } from "./tokens";
 
@@ -57,4 +63,13 @@ export async function verifySignIn(form: FormData): Promise<void> {
 export async function signOut(): Promise<void> {
   await deleteCurrentSession();
   redirect("/");
+}
+
+/** The button on /account: ends the signed-in user's sessions on all devices, this one included. */
+export async function signOutEverywhere(): Promise<void> {
+  const user = await requireUser("/account");
+  await deleteUserSessions(user.id);
+  // The session row is gone already; this clears the cookie.
+  await deleteCurrentSession();
+  redirect("/sign-in");
 }

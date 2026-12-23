@@ -343,6 +343,11 @@
       "body": "Lade eine JSON-Datei mit deinem Konto, deinen aktuellen und früheren Gruppen, den Ausgaben, die du bezahlt hast oder mitträgst, den Zahlungen, die du geleistet oder erhalten hast, und der Aktivität, die du ausgelöst hast. Andere Personen erscheinen darin nur mit einer Benutzer-ID, nie mit E-Mail-Adresse.",
       "button": "Meine Daten exportieren"
     },
+    "signOutEverywhere": {
+      "heading": "Überall abmelden",
+      "body": "Meldet dich auf allen Geräten ab, auch auf diesem. Um sharexp wieder zu nutzen, melde dich mit einem neuen Link an.",
+      "button": "Überall abmelden"
+    },
     "delete": {
       "heading": "Mein Konto löschen",
       "body": "Entfernt deine E-Mail-Adresse, meldet dich überall ab und beendet deine Mitgliedschaften. Ausgaben und Zahlungen, an denen du beteiligt warst, bleiben und zeigen dich als „Gelöschtes Mitglied“.",
@@ -445,7 +450,7 @@
       "heading": "Wie lange wir es aufbewahren",
       "groups": "Gruppen, Ausgaben, Zahlungen und Aktivität bleiben, solange die App läuft; nichts löscht sie automatisch. Sie bleiben auch, wenn du eine Gruppe verlässt, weil die Salden der anderen Mitglieder von ihnen abhängen.",
       "invites": "Ein Einladungslink funktioniert 7 Tage lang oder bis die Person, die die Gruppe angelegt hat, ihn widerruft. Danach kann niemand mehr damit beitreten, er bleibt aber bei der Gruppe gespeichert.",
-      "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
+      "sessions": "Eine Sitzung gilt 30 Tage oder bis du dich abmeldest. Auf deiner Kontoseite kannst du alle deine Sitzungen auf einmal beenden. Abgelaufene Sitzungen werden gelöscht, wenn du dich wieder anmeldest.",
       "tokens": "Ein Anmeldelink funktioniert einmal und 15 Minuten lang. Er wird einen Tag nach Ablauf gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "requests": "Einträge im Anfrageprotokoll, samt IP-Adresse, werden nach 15 Minuten gelöscht, sobald jemand das nächste Mal einen Link anfordert.",
       "rates": "Zwischengespeicherte Wechselkurse bleiben, damit sich eine gespeicherte Umrechnung nie ändert."
