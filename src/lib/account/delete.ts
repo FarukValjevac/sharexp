@@ -6,21 +6,27 @@ export type GroupBalance = {
   name: string;
   currency: string;
   balanceMinor: number;
+  isMember: boolean;
 };
 
 export type DeletionDecision =
-  | { allowed: true }
-  /** The groups, current or former, where the balance is not zero, in the given order. */
+  /** The former groups where a balance stays open, in the given order. */
+  | { allowed: true; openGroups: GroupBalance[] }
+  /** The current groups where the balance is not zero, in the given order. */
   | { allowed: false; groups: GroupBalance[] };
 
 /**
- * Whether the user may delete their account: only when their balance is zero in every group,
- * current or former (the rule for leaving a group, `canLeaveGroup`). Being a group's creator does
- * not stop it: the role passes on (`nextCreator`).
+ * Whether the user may delete their account: only when their balance is zero in every group they
+ * are a member of (the rule for leaving a group, `canLeaveGroup`). A balance in a former group does
+ * not stop it, because they cannot settle there any more: it stays in that group. Nor does being a
+ * group's creator: the role passes on (`nextCreator`).
  */
 export function canDeleteAccount(balances: readonly GroupBalance[]): DeletionDecision {
   const open = balances.filter((group) => group.balanceMinor !== 0);
-  return open.length === 0 ? { allowed: true } : { allowed: false, groups: open };
+  const blocking = open.filter((group) => group.isMember);
+  return blocking.length === 0
+    ? { allowed: true, openGroups: open }
+    : { allowed: false, groups: blocking };
 }
 
 /**

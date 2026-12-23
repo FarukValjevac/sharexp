@@ -92,8 +92,11 @@ Decided by the owner (2026-12-19):
   can revoke it; revoking makes a new link and the old one stops working. A link works for 7 days; after that it is
   "not valid", and the next member who opens the group page gets a new one. A removed member can rejoin
   with the current link (the creator revokes the link to prevent that).
-- **Deleting an account with a balance:** refused, as for leaving. While the balance in any group, current or
-  former, is not zero, the delete page lists those groups and amounts; settle up first.
+- **Deleting an account with a balance:** refused while the balance in a group the user is a member of is not
+  zero, as for leaving: the delete page lists those groups and amounts; settle up first. A balance in a group they
+  are no longer a member of does not block it (decided 2026-12-23): it stays in the group under "Deleted member",
+  where the remaining members can settle it. The delete page names those groups and amounts before confirming and
+  says that the user cannot follow them up in the app afterwards.
 - **The group creator deletes their account:** allowed. For each group they created, the creator role passes
   to the remaining member who joined earliest (ties by user id). A group with no other member stays, with no
   members. A deleted account is shown as "Deleted member" ("Gelöschtes Mitglied") everywhere; its expenses,

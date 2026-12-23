@@ -356,7 +356,8 @@
     "cancel": "Cancel",
     "refusedTitle": "You cannot delete your account yet",
     "refusedBody": "Settle up first: your balance is not zero in these groups.",
-    "refusedLine": "{group}: {direction, select, owe {you owe {amount}} other {you are owed {amount}}}"
+    "formerBody": "You are no longer a member of these groups, but your balance there is not zero. It stays in the group under \"Deleted member\". After deleting your account you cannot follow it up in the app.",
+    "balanceLine": "{group}: {direction, select, owe {you owe {amount}} other {you are owed {amount}}}"
   },
   "Users": {
     "deletedMember": "Deleted member"
@@ -457,7 +458,7 @@
     },
     "delete": {
       "heading": "Delete your account",
-      "how": "Signed in, open your account page at /account and choose \"Delete my account\". Deletion is refused while you owe or are owed money in any group, current or former: settle up first.",
+      "how": "Signed in, open your account page at /account and choose \"Delete my account\". Deletion is refused while you owe or are owed money in a group you are a member of: settle up first. A balance in a group you are no longer a member of does not stop it: it stays in that group under \"Deleted member\", and you cannot follow it up in the app afterwards.",
       "what": "Deleting signs you out everywhere, deletes your sessions, sign-in links and sign-in request log entries, removes your email address and ends your memberships. Expenses, payments and activity you were part of stay, so the other members' balances do not change; you are shown there as \"Deleted member\". If you created a group, the member who joined it earliest after you becomes its creator.",
       "final": "Deletion cannot be undone. Signing in again with the same address creates a new, empty account."
     },

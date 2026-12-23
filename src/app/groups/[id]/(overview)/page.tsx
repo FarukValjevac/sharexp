@@ -157,7 +157,9 @@ export default async function GroupPage({ params, searchParams }: Props) {
                   {line.userId === user.id && (
                     <span className="text-muted-foreground text-sm">({t("you")})</span>
                   )}
-                  {!line.isMember && <Badge variant="secondary">{t("balances.former")}</Badge>}
+                  {!line.isMember && line.email !== null && (
+                    <Badge variant="secondary">{t("balances.former")}</Badge>
+                  )}
                 </span>
                 <span
                   className={cn(
