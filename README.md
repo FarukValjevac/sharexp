@@ -105,7 +105,13 @@ Ports and settings:
   the app runs behind a proxy that appends the client address to `X-Forwarded-For`, and sign-in links are also
   limited per client address. `0`: no such proxy, for local use only. Links are then limited per email
   only, so the server starts only when `APP_URL` points at `localhost`, `127.0.0.1` or `[::1]` (the default does).
-  `npm run build` and `npm run dev` do not need it.
+  The check looks at `APP_URL` only, and `npm run start` listens on all network interfaces;
+  `npm run start -- -H 127.0.0.1` keeps it on this machine.
+  `npm run build` and `npm run dev` do not need `TRUST_PROXY`.
+- `INVITE_KEY` must be set in production, or the server does not start: 32 bytes in base64, e.g. from
+  `openssl rand -base64 32`. It encrypts the invite links in the database, and the page to open after
+  sign-in. Keep it: with another key, the current links stop working and every group gets a new one.
+  `npm run build`, `npm run dev` and `npm run db:seed` do not need it.
 - `npm run dev` and the database scripts read `.env.development*`, `.env.local` and `.env`; the end-to-end tests
   run a production build that skips `.env.development*`. Put your own `DATABASE_URL` in `.env.local` or `.env`.
 

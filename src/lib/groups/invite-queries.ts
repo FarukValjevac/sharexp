@@ -1,23 +1,27 @@
 import "server-only";
 
-import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, type DbExecutor, type DbTransaction } from "@/db/client";
 import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
-import { expiresAt } from "@/lib/auth/tokens";
-import { generateInviteToken, INVITE_TTL_MS, type InviteLookup } from "./invites";
+import { hashToken } from "@/lib/auth/tokens";
+import { decryptText, inviteKey } from "@/lib/encryption";
+import { type InviteLookup, newInvite } from "./invites";
 import { lockAccount } from "./lock";
 import { type GroupAccess, withGroupLock } from "./membership";
 import { inviteRevokedEntry, joinedEntry } from "./membership-activity";
 
 type ActiveInvite = { token: string; expiresAt: Date };
 
-/** Only for a current member: someone removed meanwhile never sees the link that replaced theirs. */
+/**
+ * Only for a current member: someone removed meanwhile never sees the link that replaced theirs.
+ * Undefined too when the stored token cannot be decrypted, for example after `INVITE_KEY` changed.
+ */
 async function activeInvite(
   { group, user }: GroupAccess,
   executor: DbExecutor = db,
 ): Promise<ActiveInvite | undefined> {
   const [row] = await executor
-    .select({ token: groupInvites.token, expiresAt: groupInvites.expiresAt })
+    .select({ encrypted: groupInvites.tokenEncrypted, expiresAt: groupInvites.expiresAt })
     .from(groupInvites)
     .innerJoin(
       groupMembers,
@@ -31,40 +35,34 @@ async function activeInvite(
       ),
     )
     .limit(1);
-  return row;
+  const token = row && decryptText(row.encrypted, inviteKey());
+  return token ? { token, expiresAt: row.expiresAt } : undefined;
 }
 
 /** Adds an invite for the group unless it has an unrevoked one (the unique index keeps it to one). */
 export async function ensureInvite(tx: DbExecutor, groupId: string): Promise<void> {
   await tx
     .insert(groupInvites)
-    .values({
-      groupId,
-      token: generateInviteToken(),
-      expiresAt: expiresAt(new Date(), INVITE_TTL_MS),
-    })
+    .values({ groupId, ...newInvite() })
     .onConflictDoNothing();
 }
 
 /**
- * The group's active invite link; creates one when the group has none or its link has expired.
- * Replacing an expired link is not a revocation by anyone, so it records no activity. Runs under the
- * group's lock, so of two requests at once the second finds the first one's new link.
+ * The group's active invite link; creates one when the group has none or its link has expired or
+ * cannot be decrypted. Replacing such a link is not a revocation by anyone, so it records no
+ * activity. Runs under the group's lock, so of two requests at once the second finds the first one's
+ * new link.
  */
 export async function getActiveInvite(access: GroupAccess): Promise<ActiveInvite> {
   const existing = await activeInvite(access);
   if (existing) return existing;
   return withGroupLock(access, async (tx, current) => {
+    const created = await activeInvite(current, tx);
+    if (created) return created;
     await tx
       .update(groupInvites)
       .set({ revokedAt: sql`now()` })
-      .where(
-        and(
-          eq(groupInvites.groupId, current.group.id),
-          isNull(groupInvites.revokedAt),
-          lte(groupInvites.expiresAt, new Date()),
-        ),
-      );
+      .where(and(eq(groupInvites.groupId, current.group.id), isNull(groupInvites.revokedAt)));
     await ensureInvite(tx, current.group.id);
     const invite = await activeInvite(current, tx);
     if (!invite) throw new Error("Could not create invite");
@@ -114,7 +112,7 @@ export async function findInvite(token: string, userId: string | null): Promise<
         userId ? eq(groupMembers.userId, userId) : sql`false`,
       ),
     )
-    .where(eq(groupInvites.token, token))
+    .where(eq(groupInvites.tokenHash, hashToken(token)))
     .limit(1);
   if (!row) return undefined;
   const { memberUserId, ...invite } = row;
@@ -137,7 +135,7 @@ export async function joinByInvite(token: string, userId: string): Promise<strin
       .from(groupInvites)
       .where(
         and(
-          eq(groupInvites.token, token),
+          eq(groupInvites.tokenHash, hashToken(token)),
           isNull(groupInvites.revokedAt),
           gt(groupInvites.expiresAt, new Date()),
         ),

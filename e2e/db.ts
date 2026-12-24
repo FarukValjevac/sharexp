@@ -1,6 +1,7 @@
 import nextEnv from "@next/env";
 import postgres from "postgres";
 import { databaseUrl } from "../src/db/url";
+import { hashToken } from "../src/lib/auth/tokens";
 
 // The same env files as the app under test, which is a production build.
 nextEnv.loadEnvConfig(process.cwd(), false);
@@ -15,8 +16,21 @@ export async function expireInvite(link: string): Promise<void> {
   try {
     const rows = await sql`
       update group_invites set expires_at = ${new Date(Date.now() - 1000)}
-      where token = ${token} returning id`;
+      where token_hash = ${hashToken(token)} returning id`;
     if (rows.length !== 1) throw new Error("No invite with this link");
+  } finally {
+    await sql.end();
+  }
+}
+
+/** The `next` column of the only sign-in link requested for `email`, as stored. */
+export async function storedNext(email: string): Promise<string | null> {
+  const sql = postgres(databaseUrl(), { max: 1 });
+  try {
+    const rows = await sql<{ next: string | null }[]>`
+      select next from login_tokens where email = ${email}`;
+    if (rows.length !== 1) throw new Error("Not exactly one sign-in link for this email");
+    return rows[0]!.next;
   } finally {
     await sql.end();
   }

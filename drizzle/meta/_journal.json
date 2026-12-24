@@ -85,6 +85,13 @@
       "when": 1797977775076,
       "tag": "0011_expense_share_sum",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798109890341,
+      "tag": "0012_invite_token_encryption",
+      "breakpoints": true
     }
   ]
 }

@@ -84,8 +84,9 @@ In brackets: the section of the skill with the rules and the detail.
 - Mail never leaves the machine in development: `SMTP_URL` defaults to the catcher. The e2e run sets `APP_URL` to
   its own server so links in mails point there. Use a unique address per test (`<uuid>@example.test`); never
   delete all mail in the catcher, other runs may share it.
-- `npm run start` fails until `TRUST_PROXY` is set. It also decides whether sign-in links are limited per client
-  address; the values and the limits are under Auth in the skill. The e2e server sets `TRUST_PROXY=1`.
+- `npm run start` fails until `TRUST_PROXY` and `INVITE_KEY` are set (values: Auth and Invites in the skill); whether
+  `TRUST_PROXY=0` is accepted depends on `APP_URL` (Auth). `TRUST_PROXY` also decides whether sign-in links are
+  limited per client address. The e2e server sets `TRUST_PROXY=1` and the development `INVITE_KEY`.
 - Exchange rates in e2e come from `ECB_RATES_FILE` (set in `playwright.config.ts` to the recorded feed,
   2026-11-30 to 2026-12-18): use expense dates in that range. Tests never call the ECB.
 - The e2e app is a production build: it reads `.env.production*`, `.env.local` and `.env`, while `npm run dev`,

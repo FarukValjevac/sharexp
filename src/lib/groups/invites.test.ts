@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { expiresAt } from "@/lib/auth/tokens";
+import { expiresAt, hashToken } from "@/lib/auth/tokens";
+import { decryptText, DEVELOPMENT_INVITE_KEY } from "@/lib/encryption";
 import {
   canRevokeInvite,
   decideInvite,
@@ -8,6 +9,7 @@ import {
   type InviteLookup,
   invitePath,
   isInviteTokenShaped,
+  newInvite,
 } from "./invites";
 
 const groupId = "6f1c3c1e-6a39-4bb5-8a51-5d3c1f0b2a10";
@@ -29,6 +31,16 @@ describe("generateInviteToken", () => {
 
   it("makes a different token every time", () => {
     expect(generateInviteToken()).not.toBe(generateInviteToken());
+  });
+});
+
+describe("newInvite", () => {
+  it("holds the hash and the encrypted token, not the token", () => {
+    const token = generateInviteToken();
+    const invite = newInvite(token, DEVELOPMENT_INVITE_KEY);
+    expect(invite.tokenHash).toBe(hashToken(token));
+    expect(decryptText(invite.tokenEncrypted, DEVELOPMENT_INVITE_KEY)).toBe(token);
+    expect(JSON.stringify(invite)).not.toContain(token);
   });
 });
 
