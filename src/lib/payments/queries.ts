@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, type DbExecutor, type DbTransaction as Tx } from "@/db/client";
-import { type ExpenseActivityKind, paymentActivity, payments, users } from "@/db/schema";
+import { type RecordActivityKind, paymentActivity, payments, users } from "@/db/schema";
 import type { GroupAccess } from "@/lib/groups/membership";
 import type { UserEmail } from "@/lib/users/display";
 import {
@@ -74,7 +74,7 @@ type Snapshot = { fromUserId: string; toUserId: string; amountMinor: number; cur
 async function recordActivity(
   tx: Tx,
   access: GroupAccess,
-  kind: ExpenseActivityKind,
+  kind: RecordActivityKind,
   paymentId: string | null,
   { fromUserId, toUserId, amountMinor, currency }: Snapshot,
 ): Promise<void> {

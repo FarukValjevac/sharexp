@@ -1,6 +1,6 @@
 // "Export my data": the JSON a signed-in user downloads from /account. Pure, so the shape is unit-tested;
 // the format is documented in docs/data-export.md (bump `EXPORT_FORMAT_VERSION` on a breaking change).
-import type { ExpenseActivityKind, MembershipActivityKind } from "@/db/schema";
+import type { RecordActivityKind, MembershipActivityKind } from "@/db/schema";
 import type { SplitMode } from "@/lib/expenses/split";
 
 export const EXPORT_FORMAT_VERSION = 1;
@@ -70,7 +70,7 @@ export type ExportInput = {
   expenseActivity: readonly {
     id: string;
     groupId: string;
-    kind: ExpenseActivityKind;
+    kind: RecordActivityKind;
     expenseId: string | null;
     description: string;
     amountMinor: number;
@@ -81,7 +81,7 @@ export type ExportInput = {
   paymentActivity: readonly {
     id: string;
     groupId: string;
-    kind: ExpenseActivityKind;
+    kind: RecordActivityKind;
     paymentId: string | null;
     fromUserId: string;
     toUserId: string;
