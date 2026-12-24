@@ -246,9 +246,9 @@ export const expenseShares = pgTable(
   ],
 );
 
-/** What an activity entry records about an expense. */
-export const expenseActivityKinds = ["added", "edited", "deleted"] as const;
-export type ExpenseActivityKind = (typeof expenseActivityKinds)[number];
+/** What an activity entry records about an expense or a payment. */
+export const recordActivityKinds = ["added", "edited", "deleted"] as const;
+export type RecordActivityKind = (typeof recordActivityKinds)[number];
 
 /**
  * Who added, edited or deleted which expense, written in the same transaction as the change. The
@@ -265,7 +265,7 @@ export const expenseActivity = pgTable(
     actorId: uuid("actor_id")
       .notNull()
       .references(() => users.id),
-    kind: text("kind", { enum: expenseActivityKinds }).notNull(),
+    kind: text("kind", { enum: recordActivityKinds }).notNull(),
     expenseId: uuid("expense_id").references(() => expenses.id, { onDelete: "set null" }),
     description: text("description").notNull(),
     amountMinor: integer("amount_minor").notNull(),
@@ -273,7 +273,7 @@ export const expenseActivity = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("expense_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
+    check("expense_activity_kind", sql`${t.kind} in (${inList(recordActivityKinds)})`),
     index("expense_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
     index("expense_activity_expense_id_idx").on(t.expenseId),
   ],
@@ -338,7 +338,7 @@ export const paymentActivity = pgTable(
     actorId: uuid("actor_id")
       .notNull()
       .references(() => users.id),
-    kind: text("kind", { enum: expenseActivityKinds }).notNull(),
+    kind: text("kind", { enum: recordActivityKinds }).notNull(),
     paymentId: uuid("payment_id").references(() => payments.id, { onDelete: "set null" }),
     fromUserId: uuid("from_user_id")
       .notNull()
@@ -351,7 +351,7 @@ export const paymentActivity = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("payment_activity_kind", sql`${t.kind} in (${inList(expenseActivityKinds)})`),
+    check("payment_activity_kind", sql`${t.kind} in (${inList(recordActivityKinds)})`),
     index("payment_activity_group_id_created_at_idx").on(t.groupId, t.createdAt),
     index("payment_activity_payment_id_idx").on(t.paymentId),
   ],
