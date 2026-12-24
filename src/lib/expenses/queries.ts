@@ -5,7 +5,7 @@ import { union } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { db, type DbExecutor, type DbTransaction as Tx } from "@/db/client";
 import {
-  type ExpenseActivityKind,
+  type RecordActivityKind,
   expenseActivity,
   expenseShares,
   expenses,
@@ -249,7 +249,7 @@ export async function listParticipantEmails({
 async function recordActivity(
   tx: Tx,
   access: GroupAccess,
-  kind: ExpenseActivityKind,
+  kind: RecordActivityKind,
   expenseId: string | null,
   snapshot: { description: string; amountMinor: number; currency: string },
 ): Promise<void> {

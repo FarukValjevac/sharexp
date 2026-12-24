@@ -103,8 +103,8 @@ Ports and settings:
   `SMTP_URL`, `MAIL_FROM` and `APP_URL` configure outgoing mail; see `.env.example`.
 - `TRUST_PROXY` must be `1` or `0` (or `true`, `false`) in production, or the server does not start. `1`:
   the app runs behind a proxy that appends the client address to `X-Forwarded-For`, and sign-in links are also
-  limited per client address. `0`: no such proxy; links are limited per email only, so one client can request
-  links for any number of emails.
+  limited per client address. `0`: no such proxy, for local use only. Links are then limited per email
+  only, so the server starts only when `APP_URL` points at `localhost`, `127.0.0.1` or `[::1]` (the default does).
   `npm run build` and `npm run dev` do not need it.
 - `INVITE_KEY` must be set in production, or the server does not start: 32 bytes in base64, e.g. from
   `openssl rand -base64 32`. It encrypts the invite links in the database. Keep it: with another key, the current

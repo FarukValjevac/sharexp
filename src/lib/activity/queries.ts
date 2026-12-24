@@ -4,7 +4,7 @@ import { and, desc, eq, type SQL, sql } from "drizzle-orm";
 import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import {
-  type ExpenseActivityKind,
+  type RecordActivityKind,
   expenseActivity,
   type MembershipActivityKind,
   membershipActivity,
@@ -22,7 +22,7 @@ const subject = alias(users, "subject");
 type Stamp = { id: string; at: string; createdAt: Date };
 
 export type ExpenseActivityEntry = Stamp & {
-  kind: ExpenseActivityKind;
+  kind: RecordActivityKind;
   actorId: string;
   actorEmail: UserEmail;
   /** Null once the expense was deleted. */
@@ -33,7 +33,7 @@ export type ExpenseActivityEntry = Stamp & {
 };
 
 export type PaymentActivityEntry = Stamp & {
-  kind: ExpenseActivityKind;
+  kind: RecordActivityKind;
   actorId: string;
   actorEmail: UserEmail;
   /** Null once the payment was deleted. */
