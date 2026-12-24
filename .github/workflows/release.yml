@@ -1,6 +1,7 @@
 name: Release
 
-# Keeps one release pull request open with the next version and its changelog. Merging it publishes the release.
+# Keeps one release pull request open with the next version and its changelog, up to date with `main`. Merging it (see
+# release-approval.yml) publishes the release.
 on:
   push:
     branches: [main]
