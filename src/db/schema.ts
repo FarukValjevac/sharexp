@@ -246,7 +246,7 @@ export const expenseShares = pgTable(
   ],
 );
 
-/** What an activity entry records about an expense. */
+/** What an activity entry records about an expense or a payment. */
 export const recordActivityKinds = ["added", "edited", "deleted"] as const;
 export type RecordActivityKind = (typeof recordActivityKinds)[number];
 
