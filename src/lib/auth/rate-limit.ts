@@ -14,7 +14,8 @@ export type RateLimitDecision = { allowed: true } | { allowed: false; reason: "e
 /**
  * Whether one more sign-in link may be sent, given how many were already requested in the window
  * for this email from this IP, for this email from anywhere, and from this IP. `ip` is null when the
- * client address is not known (no trusted proxy): then there is no per-IP limit.
+ * client address is not known (no trusted proxy, in production for local use only): then there is no
+ * per-IP limit.
  *
  * Reason `email` locks nobody out: the links already mailed to that address still work, as they live
  * at least as long as the window.

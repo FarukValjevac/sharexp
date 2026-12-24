@@ -120,7 +120,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   `X-Forwarded-For` through, so it is read only with `TRUST_PROXY=1` or `true` (a proxy in front appends the
   real address; the rightmost entry is used). Without it the key is null: no per-IP limit,
   only the email limits. In production `requireProxySetting` (called from `src/instrumentation.ts`) stops the server
-  start unless `TRUST_PROXY` is `1`, `true`, `0` or `false`; `0` says openly that there is no proxy.
+  start unless `TRUST_PROXY` is `1`, `true`, `0` or `false`; `0` (no proxy) is for local
+  use: it is accepted only when the host of `appUrl()` is in `LOOPBACK_HOSTS` (`mail-config.ts`); an invalid
+  `APP_URL` then stops the start too.
 - Nobody may be locked out at an email limit: every request counted for an email mailed a link that lives at least
   as long as the window (`LOGIN_TOKEN_TTL_MS >= RATE_LIMIT_WINDOW_MS`), and the refusal (`errorLimitedEmail`)
   points at the latest mail. Keep that true when changing the limits, the token lifetime or the sending.

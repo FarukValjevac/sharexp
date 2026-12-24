@@ -13,7 +13,7 @@ export type RecordedLoginRequest =
 
 /**
  * Checks the limits for one more sign-in link (per email and IP, per email, per IP; no per-IP limit
- * when `ip` is null, the unknown address) and, when allowed, records the request. Refused requests
+ * when `ip` is null, the unknown address in local use) and, when allowed, records the request. Refused requests
  * are not recorded, so a flood does not extend the lockout.
  *
  * Check and insert run in one transaction under advisory locks on the email and the IP, so

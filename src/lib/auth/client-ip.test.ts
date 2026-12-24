@@ -32,8 +32,57 @@ describe("requireProxySetting", () => {
     },
   );
 
-  it("does not ask for it in development", () => {
+  it.each([
+    undefined,
+    "",
+    "http://localhost:3000",
+    "https://LOCALHOST/app",
+    "http://127.0.0.1:3000",
+    "http://[::1]:3000",
+  ])("accepts production without a proxy when APP_URL is %j", (url) => {
+    const env = { NODE_ENV: "production", TRUST_PROXY: "0", APP_URL: url };
+    expect(() => requireProxySetting(env)).not.toThrow();
+  });
+
+  it.each([
+    ["0", "https://sharexp.example.com"],
+    ["false", "https://sharexp.example.com"],
+    ["0", "https://localhost.example.com"],
+    ["0", "https://localhost@example.com"],
+    ["0", "http://192.168.1.10:3000"],
+  ])("refuses production with TRUST_PROXY %j when APP_URL is %j", (value, url) => {
+    const check = () =>
+      requireProxySetting({ NODE_ENV: "production", TRUST_PROXY: value, APP_URL: url });
+    expect(check).toThrow(/TRUST_PROXY=0.*APP_URL.*TRUST_PROXY=1/);
+  });
+
+  it.each(["not a url", "ftp://localhost"])(
+    "refuses production without a proxy when APP_URL is invalid: %j",
+    (url) => {
+      const env = { NODE_ENV: "production", TRUST_PROXY: "0", APP_URL: url };
+      expect(() => requireProxySetting(env)).toThrow(
+        /^APP_URL (is not a valid URL|must start with)/,
+      );
+    },
+  );
+
+  it("accepts production behind a proxy with a public APP_URL", () => {
+    const env = {
+      NODE_ENV: "production",
+      TRUST_PROXY: "1",
+      APP_URL: "https://sharexp.example.com",
+    };
+    expect(() => requireProxySetting(env)).not.toThrow();
+  });
+
+  it("checks nothing in development", () => {
     expect(() => requireProxySetting({ NODE_ENV: "development" })).not.toThrow();
+    const env = {
+      NODE_ENV: "development",
+      TRUST_PROXY: "0",
+      APP_URL: "https://sharexp.example.com",
+    };
+    expect(() => requireProxySetting(env)).not.toThrow();
   });
 });
 
