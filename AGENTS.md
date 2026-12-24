@@ -64,8 +64,11 @@ In brackets: the section of the skill with the rules and the detail.
 - `.github/workflows/release.yml`: keeps a release pull request open with the next version and `CHANGELOG.md`, built from
   the commit prefixes on `main`. Merging it publishes the GitHub release and its tag. Never edit `CHANGELOG.md`, the
   version in `package.json` or `.release-please-manifest.json` by hand. Settings: `release-please-config.json`.
-- `.github/workflows/release-approval.yml`: merges the release pull request once the owner has approved its current commit
-  and CI has passed. Only the owner approves it, and nobody merges it by hand. A new commit on it needs a new approval.
+- Merging the release pull request: an agent squash-merges it once it has been reviewed (the version and the changelog
+  match what was merged since the last release) and every check on its newest commit is green. Never merge it on a red
+  or running check. The push to `main` starts `release.yml`, which publishes; nobody pushes a tag by hand.
+- `.github/workflows/release-approval.yml`: the other way to release: the owner approves the release pull request, and it
+  merges once CI has passed on the approved commit. A new commit on it needs a new approval.
 - `.claude/`: Claude Code configuration. Prettier skips it.
 
 ## Conventions
