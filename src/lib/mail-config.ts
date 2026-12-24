@@ -62,8 +62,8 @@ export function appUrl(env: Env = process.env): string {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-/** SMTP hosts that mean "this machine": only then is the mail catcher worth pointing at. */
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+/** URL hostnames that mean "this machine". */
+export const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export const DEFAULT_MAIL_UI_PORT = 8025;
 
 /**
