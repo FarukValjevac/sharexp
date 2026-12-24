@@ -61,6 +61,10 @@ In brackets: the section of the skill with the rules and the detail.
 - `docs/`: the product request and the data export format.
 - `.github/workflows/ci.yml`: CI on every pull request and on pushes to `main`, or started by hand: job `check` (the
   gates of `npm run check`) and job `e2e` (sharded, see Playwright).
+- `.github/workflows/release.yml`: keeps a release pull request open with the next version and `CHANGELOG.md`, built from
+  the commit prefixes on `main`. Merging it publishes the GitHub release and its tag. Only the owner merges it. Never edit
+  `CHANGELOG.md`, the version in `package.json` or `.release-please-manifest.json` by hand. Settings:
+  `release-please-config.json`.
 - `.claude/`: Claude Code configuration. Prettier skips it.
 
 ## Conventions
