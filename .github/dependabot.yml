@@ -1,0 +1,29 @@
+# Monthly updates, one grouped pull request per ecosystem. CI checks each one like any other pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+    groups:
+      npm-packages:
+        patterns: ["*"]
+    ignore:
+      # typescript-eslint does not accept TypeScript 7 yet, so it would block the whole group.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types stay on the Node.js version in .nvmrc (22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]
