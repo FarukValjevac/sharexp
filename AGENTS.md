@@ -62,9 +62,10 @@ In brackets: the section of the skill with the rules and the detail.
 - `.github/workflows/ci.yml`: CI on every pull request and on pushes to `main`, or started by hand: job `check` (the
   gates of `npm run check`) and job `e2e` (sharded, see Playwright).
 - `.github/workflows/release.yml`: keeps a release pull request open with the next version and `CHANGELOG.md`, built from
-  the commit prefixes on `main`. Merging it publishes the GitHub release and its tag. Only the owner merges it. Never edit
-  `CHANGELOG.md`, the version in `package.json` or `.release-please-manifest.json` by hand. Settings:
-  `release-please-config.json`.
+  the commit prefixes on `main`. Merging it publishes the GitHub release and its tag. Never edit `CHANGELOG.md`, the
+  version in `package.json` or `.release-please-manifest.json` by hand. Settings: `release-please-config.json`.
+- `.github/workflows/release-approval.yml`: merges the release pull request once the owner has approved its current commit
+  and CI has passed. Only the owner approves it, and nobody merges it by hand. A new commit on it needs a new approval.
 - `.claude/`: Claude Code configuration. Prettier skips it.
 
 ## Conventions
