@@ -1,29 +1,18 @@
 name: Release approval
 
 # When the repository owner approves the release pull request: waits for CI on the approved commit, merges it and starts
-# the release. The check "release approval" is required on `main`: ordinary pull requests pass it at once, the release
-# pull request only through the owner's approval.
+# the release.
 on:
-  pull_request:
   pull_request_review:
     types: [submitted]
 
 permissions: {}
 
 jobs:
-  ordinary:
-    # On a release pull request the name differs, so this job never counts as the approval.
-    name: ${{ startsWith(github.head_ref, 'release-please--') && 'waiting for the owner' || 'release approval' }}
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "Only the release pull request needs the owner's approval."
-
   merge:
     name: merge approved release
     if: >-
-      github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
+      github.event.review.state == 'approved' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'release-please--')
     runs-on: ubuntu-latest
@@ -35,7 +24,6 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
-      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -62,8 +50,6 @@ jobs:
           pull=$(approved_pull)
           if [ -z "$pull" ]; then echo "The owner has not approved the current commit."; exit 0; fi
           read -r number sha <<< "$pull"
-          gh api "repos/$GH_REPO/statuses/$sha" -f state=success -f context="release approval" \
-            -f description="Approved by the owner" --silent
 
           # The end of a CI run that the built-in token started triggers no workflow, so look until it is done.
           while true; do
