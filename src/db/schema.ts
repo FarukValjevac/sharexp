@@ -126,10 +126,11 @@ export const groupMembers = pgTable(
 );
 
 /**
- * An invite link to a group (`/invite/<token>`). The token is stored as is, so members can show the
- * link again; it only grants membership of this group. It works until `expires_at` or until it is
- * revoked. A group has at most one row with `revoked_at` null; revoking it, or replacing it once it
- * has expired, sets `revoked_at` and creates the next.
+ * An invite link to a group (`/invite/<token>`). The token only grants membership of this group. It is
+ * looked up by its hash and stored encrypted with `INVITE_KEY`, so members can show the link again but
+ * the database alone does not reveal it. The link works until `expires_at` or until it is revoked. A
+ * group has at most one row with `revoked_at` null; revoking it, or replacing it once it has expired or
+ * cannot be decrypted, sets `revoked_at` and creates the next.
  */
 export const groupInvites = pgTable(
   "group_invites",
@@ -138,7 +139,9 @@ export const groupInvites = pgTable(
     groupId: uuid("group_id")
       .notNull()
       .references(() => groups.id, { onDelete: "cascade" }),
-    token: text("token").notNull().unique(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Empty for links made before tokens were encrypted; those are all revoked. */
+    tokenEncrypted: text("token_encrypted").notNull(),
     createdAt: createdAt(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),

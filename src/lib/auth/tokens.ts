@@ -14,7 +14,7 @@ export function generateToken(random: (size: number) => Buffer = randomBytes): s
   return random(TOKEN_BYTES).toString("base64url");
 }
 
-/** The value stored in the database: hex SHA-256 of the token. The token itself is never stored. */
+/** The value stored in the database: hex SHA-256 of the token. The token itself is never stored in clear text. */
 export function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }

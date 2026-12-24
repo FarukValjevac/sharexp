@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, requestLink, signIn, test, uniqueEmail } from "./auth";
-import { expireInvite } from "./db";
+import { connect, expireInvite } from "./db";
 import { createGroup, inviteLink, joinedMember } from "./groups";
 
 /** A second browser with its own cookies (and the test's client address). */
@@ -182,6 +182,44 @@ test("an expired link lets no one in; members then see one fresh link", async ({
   await join.click();
   await expect(guest.page).toHaveURL(`/groups/${id}`);
   for (const { context } of [member, guest, visitor]) await context.close();
+});
+
+test("the database does not hold the link; one it cannot decrypt is replaced", async ({ page }) => {
+  await signIn(page, uniqueEmail());
+  const id = await createGroup(page, `Hike ${randomUUID().slice(0, 8)}`);
+  const oldLink = await inviteLink(page);
+  const sql = connect();
+  try {
+    const stored = () => sql<{ row: string; revoked: boolean }[]>`
+      select i::text as row, revoked_at is not null as revoked
+      from group_invites i where group_id = ${id} order by created_at`;
+    const [invite] = await stored();
+    expect(invite!.row).not.toContain(oldLink.split("/").at(-1));
+
+    // As after a change of INVITE_KEY: the value is there, but not readable.
+    await sql`update group_invites set token_encrypted = ${randomBytes(71).toString("base64")}
+      where group_id = ${id}`;
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () => page.request.get(`/groups/${id}`)),
+    );
+    expect(responses.map((response) => response.status())).toEqual([200, 200, 200, 200]);
+    await page.reload();
+    const newLink = await inviteLink(page);
+    expect(newLink).not.toBe(oldLink);
+    await page.reload();
+    expect(await inviteLink(page)).toBe(newLink);
+    expect((await stored()).map(({ revoked }) => revoked)).toEqual([true, false]);
+  } finally {
+    await sql.end();
+  }
+
+  await page.goto(oldLink);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "This invite link is not valid" }),
+  ).toBeVisible();
+  await page.goto(`/groups/${id}/activity`);
+  await expect(page.getByText("joined the group")).toBeVisible();
+  await expect(page.getByText("revoked the invite link")).toHaveCount(0);
 });
 
 test("the group page shows until when the link is valid, in English and German", async ({

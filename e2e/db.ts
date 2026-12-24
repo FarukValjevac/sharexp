@@ -1,6 +1,7 @@
 import nextEnv from "@next/env";
 import postgres from "postgres";
 import { databaseUrl } from "../src/db/url";
+import { hashToken } from "../src/lib/auth/tokens";
 
 // The same env files as the app under test, which is a production build.
 nextEnv.loadEnvConfig(process.cwd(), false);
@@ -15,7 +16,7 @@ export async function expireInvite(link: string): Promise<void> {
   try {
     const rows = await sql`
       update group_invites set expires_at = ${new Date(Date.now() - 1000)}
-      where token = ${token} returning id`;
+      where token_hash = ${hashToken(token)} returning id`;
     if (rows.length !== 1) throw new Error("No invite with this link");
   } finally {
     await sql.end();

@@ -106,6 +106,9 @@ Ports and settings:
   limited per client address. `0`: no such proxy; links are limited per email only, so one client can request
   links for any number of emails.
   `npm run build` and `npm run dev` do not need it.
+- `INVITE_KEY` must be set in production, or the server does not start: 32 bytes in base64, e.g. from
+  `openssl rand -base64 32`. It encrypts the invite links in the database. Keep it: with another key, the current
+  links stop working and every group gets a new one. `npm run build`, `npm run dev` and `npm run db:seed` do not need it.
 - `npm run dev` and the database scripts read `.env.development*`, `.env.local` and `.env`; the end-to-end tests
   run a production build that skips `.env.development*`. Put your own `DATABASE_URL` in `.env.local` or `.env`.
 

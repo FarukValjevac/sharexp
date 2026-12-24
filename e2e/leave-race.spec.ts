@@ -1,5 +1,7 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
+import { DEVELOPMENT_INVITE_KEY, newInvite } from "../src/lib/groups/invite-tokens";
+import { generateInviteToken } from "../src/lib/groups/invites";
 import { expect, signIn, test, uniqueEmail } from "./auth";
 import { countGroups, expireInvite, holdLock } from "./db";
 import {
@@ -506,7 +508,8 @@ test("a member removed while their group page loads never gets the new link", as
   extraHTTPHeaders,
 }) => {
   const { id, member } = await groupOfTwo(page, browser, extraHTTPHeaders);
-  const token = randomBytes(32).toString("base64url");
+  const token = generateInviteToken();
+  const invite = newInvite(token, DEVELOPMENT_INVITE_KEY);
 
   // Stops the page after its membership check, when it reads the link; only a table lock stops a
   // read. It stops other tests' requests for a moment too, so there can be more than one waiting.
@@ -517,8 +520,8 @@ test("a member removed while their group page loads never gets the new link", as
     // The writes of a removal, which could not run itself while the table is locked.
     await lock.query`update group_invites set revoked_at = now() where group_id = ${id}`;
     await lock.query`
-      insert into group_invites (group_id, token, expires_at)
-      values (${id}, ${token}, now() + interval '7 days')`;
+      insert into group_invites (group_id, token_hash, token_encrypted, expires_at)
+      values (${id}, ${invite.tokenHash}, ${invite.tokenEncrypted}, ${invite.expiresAt})`;
     await lock.query`
       delete from group_members using users
       where group_id = ${id} and user_id = users.id and email = ${member.email}`;

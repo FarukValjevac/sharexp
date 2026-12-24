@@ -14,10 +14,9 @@ import {
   payments,
   users,
 } from "@/db/schema";
-import { expiresAt } from "@/lib/auth/tokens";
 import { type ConvertedExpense, convertWithRates, sameCurrency } from "@/lib/expenses/conversion";
 import { type SplitMode, splitExpense } from "@/lib/expenses/split";
-import { generateInviteToken, INVITE_TTL_MS } from "@/lib/groups/invites";
+import { newInvite } from "@/lib/groups/invite-tokens";
 import { lockGroup } from "@/lib/groups/lock";
 import { joinedEntry } from "@/lib/groups/membership-activity";
 import type { PaymentWrite } from "@/lib/payments/records";
@@ -194,11 +193,7 @@ export async function seedExampleGroup(database: typeof db): Promise<boolean> {
       createdBy: anna,
       createdAt: created,
     });
-    await tx.insert(groupInvites).values({
-      groupId,
-      token: generateInviteToken(),
-      expiresAt: expiresAt(new Date(), INVITE_TTL_MS),
-    });
+    await tx.insert(groupInvites).values({ groupId, ...newInvite() });
     const joined = [
       { userId: anna, joinedAt: created },
       { userId: ben, joinedAt: at("2026-12-06", "18:10") },
