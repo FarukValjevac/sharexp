@@ -8,5 +8,7 @@ next-env.d.ts
 package-lock.json
 # Written by drizzle-kit; formatting them would only churn on every `npm run db:generate`.
 drizzle/meta/
+# Written by the release workflow.
+CHANGELOG.md
 # Local tool configuration.
 .claude/
