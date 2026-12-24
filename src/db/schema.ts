@@ -47,7 +47,8 @@ export const loginTokens = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     tokenHash: text("token_hash").notNull().unique(),
     email: text("email").notNull(),
-    // Same-site relative path to open after sign-in, already checked by safeNextPath.
+    // Same-site relative path to open after sign-in, checked by safeNextPath and encrypted with
+    // INVITE_KEY, because it can be an invite link.
     next: text("next"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),

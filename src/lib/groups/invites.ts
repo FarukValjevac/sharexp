@@ -1,10 +1,20 @@
-import { generateToken, isActive, isTokenShaped } from "@/lib/auth/tokens";
+import { expiresAt, generateToken, hashToken, isActive, isTokenShaped } from "@/lib/auth/tokens";
+import { encryptText, inviteKey } from "@/lib/encryption";
 
 /** An invite link works for 7 days. */
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A new invite token: 32 random bytes, base64url (43 characters, URL-safe). */
 export const generateInviteToken = generateToken;
+
+/** The columns of a new invite: its token as a hash and encrypted, never in clear text. */
+export function newInvite(token = generateInviteToken(), key = inviteKey()) {
+  return {
+    tokenHash: hashToken(token),
+    tokenEncrypted: encryptText(token, key),
+    expiresAt: expiresAt(new Date(), INVITE_TTL_MS),
+  };
+}
 
 /** True when the value looks like an invite token; anything else is never looked up. */
 export const isInviteTokenShaped = isTokenShaped;

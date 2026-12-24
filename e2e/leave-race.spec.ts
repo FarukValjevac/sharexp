@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
-import { DEVELOPMENT_INVITE_KEY, newInvite } from "../src/lib/groups/invite-tokens";
-import { generateInviteToken } from "../src/lib/groups/invites";
+import { DEVELOPMENT_INVITE_KEY } from "../src/lib/encryption";
+import { generateInviteToken, newInvite } from "../src/lib/groups/invites";
 import { expect, signIn, test, uniqueEmail } from "./auth";
 import { countGroups, expireInvite, holdLock } from "./db";
 import {

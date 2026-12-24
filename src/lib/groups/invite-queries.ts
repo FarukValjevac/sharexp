@@ -4,8 +4,8 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, type DbExecutor, type DbTransaction } from "@/db/client";
 import { groupInvites, groupMembers, groups, membershipActivity } from "@/db/schema";
 import { hashToken } from "@/lib/auth/tokens";
-import { decryptInviteToken, inviteKey, newInvite } from "./invite-tokens";
-import type { InviteLookup } from "./invites";
+import { decryptText, inviteKey } from "@/lib/encryption";
+import { type InviteLookup, newInvite } from "./invites";
 import { lockAccount } from "./lock";
 import { type GroupAccess, withGroupLock } from "./membership";
 import { inviteRevokedEntry, joinedEntry } from "./membership-activity";
@@ -35,7 +35,7 @@ async function activeInvite(
       ),
     )
     .limit(1);
-  const token = row && decryptInviteToken(row.encrypted, inviteKey());
+  const token = row && decryptText(row.encrypted, inviteKey());
   return token ? { token, expiresAt: row.expiresAt } : undefined;
 }
 
@@ -49,8 +49,9 @@ export async function ensureInvite(tx: DbExecutor, groupId: string): Promise<voi
 
 /**
  * The group's active invite link; creates one when the group has none or its link has expired or
- * cannot be decrypted. Replacing such a link is not a revocation by anyone, so it records no activity. Runs under the
- * group's lock, so of two requests at once the second finds the first one's new link.
+ * cannot be decrypted. Replacing such a link is not a revocation by anyone, so it records no
+ * activity. Runs under the group's lock, so of two requests at once the second finds the first one's
+ * new link.
  */
 export async function getActiveInvite(access: GroupAccess): Promise<ActiveInvite> {
   const existing = await activeInvite(access);

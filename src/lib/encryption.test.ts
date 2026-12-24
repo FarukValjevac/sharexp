@@ -1,29 +1,21 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { hashToken } from "@/lib/auth/tokens";
-import {
-  decryptInviteToken,
-  DEVELOPMENT_INVITE_KEY,
-  encryptInviteToken,
-  inviteKey,
-  newInvite,
-} from "./invite-tokens";
-import { generateInviteToken } from "./invites";
+import { decryptText, DEVELOPMENT_INVITE_KEY, encryptText, inviteKey } from "./encryption";
 
 const key = randomBytes(32);
-const token = generateInviteToken();
+const text = "/groups/Käse?tab=1";
 
-describe("encryptInviteToken and decryptInviteToken", () => {
-  it("give the token back with the same key", () => {
-    expect(decryptInviteToken(encryptInviteToken(token, key), key)).toBe(token);
+describe("encryptText and decryptText", () => {
+  it("give the text back with the same key", () => {
+    expect(decryptText(encryptText(text, key), key)).toBe(text);
   });
 
-  it("encrypt the same token differently every time", () => {
-    expect(encryptInviteToken(token, key)).not.toBe(encryptInviteToken(token, key));
+  it("encrypt the same text differently every time", () => {
+    expect(encryptText(text, key)).not.toBe(encryptText(text, key));
   });
 
   it("do not read a value encrypted with another key", () => {
-    expect(decryptInviteToken(encryptInviteToken(token, key), randomBytes(32))).toBeNull();
+    expect(decryptText(encryptText(text, key), randomBytes(32))).toBeNull();
   });
 
   it.each([
@@ -31,26 +23,17 @@ describe("encryptInviteToken and decryptInviteToken", () => {
     ["authentication tag", 12],
     ["ciphertext", 28],
   ])("do not read a value with a changed %s", (_part, index) => {
-    const bytes = Buffer.from(encryptInviteToken(token, key), "base64");
+    const bytes = Buffer.from(encryptText(text, key), "base64");
     bytes[index]! ^= 1;
-    expect(decryptInviteToken(bytes.toString("base64"), key)).toBeNull();
+    expect(decryptText(bytes.toString("base64"), key)).toBeNull();
   });
 
   it("do not read an empty or shortened value", () => {
-    const bytes = Buffer.from(encryptInviteToken(token, key), "base64");
+    const bytes = Buffer.from(encryptText(text, key), "base64");
     for (const length of [0, 5, 12, 20, 28, bytes.length - 1]) {
       const value = bytes.subarray(0, length).toString("base64");
-      expect(decryptInviteToken(value, key)).toBeNull();
+      expect(decryptText(value, key)).toBeNull();
     }
-  });
-});
-
-describe("newInvite", () => {
-  it("holds the hash and the encrypted token, not the token", () => {
-    const invite = newInvite(token, key);
-    expect(invite.tokenHash).toBe(hashToken(token));
-    expect(decryptInviteToken(invite.tokenEncrypted, key)).toBe(token);
-    expect(JSON.stringify(invite)).not.toContain(token);
   });
 });
 

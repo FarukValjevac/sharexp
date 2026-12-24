@@ -16,7 +16,7 @@ import {
 } from "@/db/schema";
 import { type ConvertedExpense, convertWithRates, sameCurrency } from "@/lib/expenses/conversion";
 import { type SplitMode, splitExpense } from "@/lib/expenses/split";
-import { newInvite } from "@/lib/groups/invite-tokens";
+import { newInvite } from "@/lib/groups/invites";
 import { lockGroup } from "@/lib/groups/lock";
 import { joinedEntry } from "@/lib/groups/membership-activity";
 import type { PaymentWrite } from "@/lib/payments/records";

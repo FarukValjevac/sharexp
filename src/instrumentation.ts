@@ -2,7 +2,7 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { requireProxySetting } = await import("@/lib/auth/client-ip");
-    const { inviteKey } = await import("@/lib/groups/invite-tokens");
+    const { inviteKey } = await import("@/lib/encryption");
     try {
       requireProxySetting(process.env);
       inviteKey(process.env);

@@ -10,6 +10,7 @@ import {
   test,
   uniqueEmail,
 } from "./auth";
+import { connect } from "./db";
 import { latestLinkFor } from "./mail";
 
 test("signs in through the mailed link and returns to the next path", async ({ page }) => {
@@ -28,6 +29,28 @@ test("signs in through the mailed link and returns to the next path", async ({ p
   await expect(page.getByText(email)).toBeVisible();
   await page.reload();
   await expect(accountMenu(page)).toBeVisible();
+});
+
+test("signs in without the next path when the stored one cannot be decrypted", async ({ page }) => {
+  const sql = connect();
+  try {
+    // A path from before they were encrypted, and one encrypted with another key.
+    for (const stored of ["/account", randomBytes(36).toString("base64")]) {
+      const email = uniqueEmail();
+      await page.goto("/sign-in?next=%2Faccount");
+      const link = await requestLink(page, email);
+      const rows = await sql`
+        update login_tokens set next = ${stored} where email = ${email} returning id`;
+      expect(rows).toHaveLength(1);
+      await page.goto(link);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(accountMenu(page)).toBeVisible();
+      await expect(page).toHaveURL("/");
+      await signOut(page);
+    }
+  } finally {
+    await sql.end();
+  }
 });
 
 test("shows the same page for a known and an unknown address", async ({ page }) => {

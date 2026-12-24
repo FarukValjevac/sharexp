@@ -23,6 +23,19 @@ export async function expireInvite(link: string): Promise<void> {
   }
 }
 
+/** The `next` column of the only sign-in link requested for `email`, as stored. */
+export async function storedNext(email: string): Promise<string | null> {
+  const sql = postgres(databaseUrl(), { max: 1 });
+  try {
+    const rows = await sql<{ next: string | null }[]>`
+      select next from login_tokens where email = ${email}`;
+    if (rows.length !== 1) throw new Error("Not exactly one sign-in link for this email");
+    return rows[0]!.next;
+  } finally {
+    await sql.end();
+  }
+}
+
 /**
  * Adds `count` expenses named "<description> <n>" to the group, each paid and owed in full by its
  * creator. 20 share a date, of those 4 the time they were recorded, the next 4 a microsecond later.

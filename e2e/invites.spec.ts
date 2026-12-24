@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, requestLink, signIn, test, uniqueEmail } from "./auth";
-import { connect, expireInvite } from "./db";
+import { connect, expireInvite, storedNext } from "./db";
 import { createGroup, inviteLink, joinedMember } from "./groups";
 
 /** A second browser with its own cookies (and the test's client address). */
@@ -38,7 +38,12 @@ test("a member copies the link; a signed-out visitor signs in through it and joi
   await other.page.goto(link);
   await expect(other.page).toHaveURL(`/sign-in?next=${encodeURIComponent(invitePath)}`);
 
-  await other.page.goto(await requestLink(other.page, guest));
+  const signInLink = await requestLink(other.page, guest);
+  // Kept for after sign-in, but the database does not show the invite link.
+  const next = await storedNext(guest);
+  expect(next).toBeTruthy();
+  expect(next).not.toContain(invitePath.split("/").at(-1));
+  await other.page.goto(signInLink);
   await other.page.getByRole("button", { name: "Sign in" }).click();
   await expect(other.page).toHaveURL(invitePath);
   await expect(

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { DEVELOPMENT_INVITE_KEY } from "./src/lib/groups/invite-tokens";
+import { DEVELOPMENT_INVITE_KEY } from "./src/lib/encryption";
 
 // Postgres and the mail catcher must be up before the run (`npm run db:up`); the web server below only builds and starts Next.
 // E2E_PORT picks the app port. The default stays clear of `npm run dev` (3000) and other common dev ports.

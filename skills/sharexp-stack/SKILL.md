@@ -107,7 +107,9 @@ This file has the rules and the detail per area. The commands, the folder map, t
   `deleteUserSessions`).
 - Pure and unit-tested: `tokens.ts`, `rate-limit.ts`, `safe-next.ts` (`safeNextPath`, `signInPath`),
   `session-cookie.ts` (`httpOnly`, `sameSite=lax`, `path=/`, `secure` in production), `email.ts`.
-- A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass.
+- A `next` redirect target always goes through `safeNextPath`: only same-site relative paths pass. It can be an invite
+  link, so `login_tokens.next` is encrypted like an invite token (`src/lib/encryption.ts`, see Invites). One that
+  cannot be decrypted counts as none: sign-in works and ends on `/`.
 - UI: `/sign-in` (form, keeps a safe `?next=`), `/sign-in/check-email`, `/sign-in/verify?token=` (confirm
   page with a POST "Sign in" button, so mail scanners that open the link do not use it up; errors at
   `?error=used|expired|unknown`). Actions in `actions.ts`: `requestSignInLink`, `verifySignIn`, `signOut`,
@@ -159,12 +161,12 @@ This file has the rules and the detail per area. The commands, the folder map, t
 
 - Table `group_invites`: the token (32 random bytes, base64url) is never stored in clear text. `token_hash` (unique,
   `hashToken`) is for every lookup, `token_encrypted` (AES-256-GCM) lets members see the link again. It grants
-  membership of that one group, never a sign-in. A partial unique index keeps one unrevoked invite per group. `insertGroup` creates it; `getActiveInvite(access)` creates one lazily for
-  groups that have none.
-- `src/lib/groups/invite-tokens.ts` encrypts and decrypts; insert invites only with the columns from `newInvite()`. The
-  key is `INVITE_KEY` (32 bytes in base64, `inviteKey`). `src/instrumentation.ts` stops the server start when it is
-  malformed, or missing in production; elsewhere a missing key means `DEVELOPMENT_INVITE_KEY`, which the e2e server
-  uses too.
+  membership of that one group, never a sign-in. A partial unique index keeps one unrevoked invite per group.
+  `insertGroup` creates it; `getActiveInvite(access)` creates one lazily for groups that have none.
+- `src/lib/encryption.ts` encrypts and decrypts (`encryptText`, `decryptText`); insert invites only with the columns
+  from `newInvite()`. A path or text that can hold an invite token is never stored or logged in clear text. The key is
+  `INVITE_KEY` (32 bytes in base64, `inviteKey`). `src/instrumentation.ts` stops the server start when it is malformed,
+  or missing in production; elsewhere a missing key means `DEVELOPMENT_INVITE_KEY`, which the e2e server uses too.
 - A link works for 7 days (`INVITE_TTL_MS`, stored in `expires_at`). `getActiveInvite` replaces an expired link, or
   one it cannot decrypt (the key changed), when a member opens the group page: it sets `revoked_at` and inserts the
   next one in one transaction, without an `invite_revoked` entry. Expired and revoked rows are kept.

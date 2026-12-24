@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { databaseUrl } from "../src/db/url";
 import { hashToken } from "../src/lib/auth/tokens";
-import { decryptInviteToken, DEVELOPMENT_INVITE_KEY } from "../src/lib/groups/invite-tokens";
+import { decryptText, DEVELOPMENT_INVITE_KEY } from "../src/lib/encryption";
 import { connect } from "./db";
 
 // `npm run db:seed` against a database of its own, so the app's database gets no example group.
@@ -114,7 +114,7 @@ test("the seed creates one example group, once, and only in a local development 
 
     // The app can show the example group's link: the script encrypts with the key the app has.
     const [invite] = await sql`select token_hash, token_encrypted from group_invites`;
-    const token = decryptInviteToken(invite!.token_encrypted, DEVELOPMENT_INVITE_KEY);
+    const token = decryptText(invite!.token_encrypted, DEVELOPMENT_INVITE_KEY);
     expect(hashToken(token!)).toBe(invite!.token_hash);
 
     // What people do in the app: rename, delete, leave, delete an account.
