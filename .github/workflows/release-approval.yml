@@ -1,74 +1,70 @@
 name: Release approval
 
-# Merges the release pull request once the repository owner has approved its current commit and CI has passed there,
-# then starts the release. The check "release approval" is required on `main`: ordinary pull requests pass it at once,
-# the release pull request only through the owner's approval.
+# When the repository owner approves the release pull request: waits for CI on the approved commit, merges it and starts
+# the release.
 on:
-  pull_request:
   pull_request_review:
     types: [submitted]
-  # When the approval came before CI was done.
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
 
 permissions: {}
 
 jobs:
-  ordinary:
-    # On a release pull request the name differs, so this job never counts as the approval.
-    name: ${{ startsWith(github.head_ref, 'release-please--') && 'waiting for the owner' || 'release approval' }}
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "Only the release pull request needs the owner's approval."
-
   merge:
     name: merge approved release
     if: >-
-      (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
+      github.event.review.state == 'approved' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release-please--')) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'release-please--'))
+      startsWith(github.event.pull_request.head.ref, 'release-please--')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 45
     concurrency:
       group: merge-approved-release
+      cancel-in-progress: true
     permissions:
       actions: write
       contents: write
       pull-requests: write
-      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       OWNER: ${{ github.repository_owner }}
-      BRANCH: ${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
     steps:
-      - name: Merge when approved and green
+      - name: Wait for CI, then merge
         run: |
-          pull=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
-            [.[] | select(.head.ref == env.BRANCH and .head.repo.full_name == env.GH_REPO
-              and .user.login == "github-actions[bot]")][0] // empty | "\(.number) \(.head.sha)"')
-          if [ -z "$pull" ]; then echo "No open release pull request."; exit 0; fi
+          # Prints "<number> <commit>" of the release pull request if the owner's latest verdict is an approval of its
+          # current commit, else nothing.
+          approved_pull() {
+            local pull number sha approved
+            pull=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
+              [.[] | select(.head.ref == env.BRANCH and .head.repo.full_name == env.GH_REPO
+                and .user.login == "github-actions[bot]")][0] // empty | "\(.number) \(.head.sha)"')
+            if [ -z "$pull" ]; then return; fi
+            read -r number sha <<< "$pull"
+            approved=$(SHA="$sha" gh api "repos/$GH_REPO/pulls/$number/reviews?per_page=100" --jq '
+              [.[] | select(.user.login == env.OWNER and .state != "COMMENTED")][-1]
+              | .state == "APPROVED" and .commit_id == env.SHA')
+            if [ "$approved" = true ]; then echo "$pull"; fi
+          }
+
+          pull=$(approved_pull)
+          if [ -z "$pull" ]; then echo "The owner has not approved the current commit."; exit 0; fi
           read -r number sha <<< "$pull"
 
-          # The owner's latest verdict has to be an approval, and of this very commit.
-          export sha
-          approved=$(gh api "repos/$GH_REPO/pulls/$number/reviews?per_page=100" --jq '
-            [.[] | select(.user.login == env.OWNER and .state != "COMMENTED")][-1]
-            | .state == "APPROVED" and .commit_id == env.sha')
-          if [ "$approved" != true ]; then echo "The owner has not approved $sha."; exit 0; fi
-          gh api "repos/$GH_REPO/statuses/$sha" -f state=success -f context="release approval" \
-            -f description="Approved by the owner" --silent
+          # The end of a CI run that the built-in token started triggers no workflow, so look until it is done.
+          while true; do
+            ci=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '
+              [.workflow_runs[] | select(.conclusion != "action_required")]
+              | if any(.[]; .conclusion == "success") then "passed"
+                elif length > 0 and all(.[]; .status == "completed") then "failed"
+                else "waiting" end')
+            if [ "$ci" != waiting ]; then break; fi
+            sleep 20
+          done
+          if [ "$ci" = failed ]; then echo "::error::CI failed on $sha, so it is not merged."; exit 1; fi
 
-          passed=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" --jq '
-            any(.workflow_runs[]; .conclusion == "success")')
-          if [ "$passed" != true ]; then echo "Approved. CI has not passed on $sha yet."; exit 0; fi
-
+          # The commit or the verdict may have changed while waiting.
+          if [ "$(approved_pull)" != "$pull" ]; then echo "The approval no longer holds."; exit 0; fi
           gh api -X PUT "repos/$GH_REPO/pulls/$number/merge" -f merge_method=squash -f sha="$sha" --jq .message
           # A merge with the built-in token starts no workflows, so start them by hand.
           gh workflow run release.yml --ref main
