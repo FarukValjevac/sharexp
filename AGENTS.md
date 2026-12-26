@@ -65,8 +65,8 @@ In brackets: the section of the skill with the rules and the detail.
   the commit prefixes on `main`. Merging it publishes the GitHub release and its tag. Never edit `CHANGELOG.md`, the
   version in `package.json` or `.release-please-manifest.json` by hand. Settings: `release-please-config.json`.
 - Reviewing a pull request: before merging it, the release pull request included, an agent posts its real review on
-  GitHub as a pull request review of type "comment". It starts with "Automated review", then gives the findings and what
-  was fixed, or says that nothing was found. Never word it as the owner's review or post a review that didn't happen.
+  GitHub as a pull request review of type "comment". Keep it short and clear: what was found and fixed, or that nothing
+  was found. Never word it as the owner's own review or post a review that didn't happen.
 - Merging the release pull request: an agent squash-merges it once it has been reviewed (the version and the changelog
   match what was merged since the last release) and every check on its newest commit is green. Never merge it on a red
   or running check. The push to `main` starts `release.yml`, which publishes; nobody pushes a tag by hand.
